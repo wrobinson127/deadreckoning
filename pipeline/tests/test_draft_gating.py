@@ -1,9 +1,9 @@
 """Regression guard for the region DRAFT-banner leak.
 
 The bug (caught by the pre-launch gauntlet): the region drawer rendered
-``<span class="draft-tag">DRAFT — pending author review</span>`` UNCONDITIONALLY
+``<span class="draft-tag">DRAFT: pending author review</span>`` UNCONDITIONALLY
 for every region, so all Walker-approved (draft:false) regions were labelled
-"DRAFT — pending author review" on the public site. Events gated correctly;
+"DRAFT: pending author review" on the public site. Events gated correctly;
 regions did not.
 
 Two invariants, both cheap and build-time:
@@ -22,7 +22,7 @@ from pipeline.paths import repo_path
 
 _REGIONS_JSON = repo_path("content", "regions.json")
 _APP_JS = repo_path("site", "js", "app.js")
-_DRAFT_LITERAL = "DRAFT — pending author review"
+_DRAFT_LITERAL = "DRAFT: pending author review"
 
 
 def test_regions_content_is_approved():
