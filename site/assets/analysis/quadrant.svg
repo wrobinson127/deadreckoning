@@ -391,16 +391,16 @@ L 469.4525 22.698047
     <text style="font-size: 9px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #8b96a3" x="81.301591" y="336.218047" transform="rotate(-0 81.301591 336.218047)">US Southwest Test Ranges</text>
    </g>
    <g id="text_27">
-    <text style="font-style: italic; font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #5a6473; opacity: 0.8" x="461.1941" y="43.602084" transform="rotate(-0 461.1941 43.602084)">volatile</text>
+    <text style="font-style: italic; font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #727f92; opacity: 0.8" x="461.1941" y="43.602084" transform="rotate(-0 461.1941 43.602084)">volatile</text>
    </g>
    <g id="text_28">
-    <text style="font-style: italic; font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #5a6473; opacity: 0.8" x="64.7909" y="43.602084" transform="rotate(-0 64.7909 43.602084)">episodic</text>
+    <text style="font-style: italic; font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #727f92; opacity: 0.8" x="64.7909" y="43.602084" transform="rotate(-0 64.7909 43.602084)">episodic</text>
    </g>
    <g id="text_29">
-    <text style="font-style: italic; font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #5a6473; opacity: 0.8" x="461.1941" y="343.279159" transform="rotate(-0 461.1941 343.279159)">chronic</text>
+    <text style="font-style: italic; font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #727f92; opacity: 0.8" x="461.1941" y="343.279159" transform="rotate(-0 461.1941 343.279159)">chronic</text>
    </g>
    <g id="text_30">
-    <text style="font-style: italic; font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #5a6473; opacity: 0.8" x="64.7909" y="343.279159" transform="rotate(-0 64.7909 343.279159)">quiet</text>
+    <text style="font-style: italic; font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #727f92; opacity: 0.8" x="64.7909" y="343.279159" transform="rotate(-0 64.7909 343.279159)">quiet</text>
    </g>
    <g id="text_31">
     <text style="font-size: 12.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #e6ebf0" x="56.5325" y="16.698047" transform="rotate(-0 56.5325 16.698047)">Chronic vs. flare: regions by mean interference and variability</text>

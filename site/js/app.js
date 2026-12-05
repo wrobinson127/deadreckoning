@@ -291,17 +291,17 @@
     if (typeof maplibregl === "undefined" || typeof h3 === "undefined" ||
         typeof d3 === "undefined") {
       fail(new Error("map libraries unavailable"),
-           "couldn't load the map libraries — check your connection and refresh");
+           "couldn't load the map libraries: check your connection and refresh");
       return;
     }
     if (!webglOK()) {
       fail(new Error("WebGL unavailable"),
-           "this browser can't display the map — WebGL is unavailable or disabled");
+           "this browser can't display the map: WebGL is unavailable or disabled");
       return;
     }
     if (typeof DecompressionStream === "undefined") {
       fail(new Error("DecompressionStream unavailable"),
-           "this browser is too old to inflate the archive — please update it");
+           "this browser is too old to inflate the archive: please update it");
       return;
     }
     // Fetch + curate the style ourselves so the label surgery applies from the
@@ -378,7 +378,7 @@
     setTimeout(() => {
       const l = el("loader");
       if (l && !l.classList.contains("hide")) {
-        l.querySelector(".msg").textContent = "acquiring signal — loading the archive…";
+        l.querySelector(".msg").textContent = "acquiring signal: loading the archive…";
       }
     }, 8000);
     setTimeout(() => {
@@ -386,7 +386,7 @@
       try {
         map.setStyle(fallbackStyle());
         map.once("styledata", ready);
-        toast("basemap slow — using a minimal map");
+        toast("basemap slow: using a minimal map");
       } catch (e) { ready(); }
     }, 11000);
   }
@@ -553,9 +553,9 @@
   // layer describes the instrument's blindness, never "conflict zones".
   const ZONE_LEAD = {
     closed: (z) => `Closed to civil aviation since ${z.since}.`,
-    reduced_coverage: (z) => `Reduced coverage — widely avoided, sparsely received`
+    reduced_coverage: (z) => `Reduced coverage: widely avoided, sparsely received`
       + (z.since && z.since !== "recurring" ? ` since ${z.since}` : "") + ".",
-    known_test_area: (z) => `Known GPS-testing range — recurring, announced tests.`,
+    known_test_area: (z) => `Known GPS-testing range: recurring, announced tests.`,
   };
   function showZoneCard(id, point) {
     const z = state.airspace[id];
@@ -656,7 +656,7 @@
       // (the manifest only ever lists already-processed days). Make it legible and
       // persistent — which day failed — instead of a fleeting toast.
       console.error(`day ${day} failed to load:`, e);
-      el("scrubMeta").textContent = `no data for ${day} — see console`;
+      el("scrubMeta").textContent = `no data for ${day}: see console`;
       toast(`no data for ${day}`);
       return;
     }
@@ -720,7 +720,7 @@
     el("roFlights").innerHTML = "";
     el("readout").classList.add("empty");
     el("readout").classList.remove("pinned");
-    el("roVal").textContent = "—";
+    el("roVal").textContent = "–";
     el("roAircraft").textContent = "tap a cell";
     el("roConf").textContent = "";
     el("roConf").className = "conf";
@@ -740,7 +740,7 @@
     const z = anomalyZ(rec);
     const br = Number(rec.bad_ratio) || 0, na = Number(rec.n_aircraft) || 0;
     if (state.mode === "anomaly") {
-      el("roVal").textContent = z == null ? "—" : (z >= 0 ? "+" : "") + z.toFixed(1) + "σ";
+      el("roVal").textContent = z == null ? "–" : (z >= 0 ? "+" : "") + z.toFixed(1) + "σ";
     } else {
       el("roVal").textContent = (br * 100).toFixed(0) + "%";
     }
@@ -758,7 +758,7 @@
       const flights = rec.flights || [];
       if (flights.length) {
         const rows = flights.map((f) =>
-          `<div class="fl"><span class="fl-cs">${escapeHtml(f.cs || f.ic || "—")}</span>` +
+          `<div class="fl"><span class="fl-cs">${escapeHtml(f.cs || f.ic || "–")}</span>` +
           `<span class="fl-win">${utcHM(f.t0)}–${utcHM(f.t1)}Z</span>` +
           `<span class="fl-nd">${f.nd}</span></div>`).join("");
         fl.innerHTML =
@@ -828,7 +828,7 @@
     // approved region as DRAFT on the live site.)
     const regionDraft = state.regionsDraft || !!prof.draft;
     body.innerHTML = (regionDraft && PREVIEW)
-      ? `<span class="draft-tag">DRAFT — pending author review</span>`
+      ? `<span class="draft-tag">DRAFT: pending author review</span>`
       : "";
 
     // trend sparkline
@@ -860,7 +860,7 @@
       const items = ctx.sources.map((s) => {
         if (typeof s === "string")
           return `<li class="needs-source">${escapeHtml(s)}</li>`;
-        return `<li><a href="${encodeURI(s.url || "#")}" target="_blank" rel="noopener">${escapeHtml(s.title || s.url)}</a>${s.note ? " — " + escapeHtml(s.note) : ""}</li>`;
+        return `<li><a href="${encodeURI(s.url || "#")}" target="_blank" rel="noopener">${escapeHtml(s.title || s.url)}</a>${s.note ? ": " + escapeHtml(s.note) : ""}</li>`;
       }).join("");
       body.insertAdjacentHTML("beforeend",
         `<div class="section-label">Sources</div><ul class="src-list">${items}</ul>`);
@@ -896,7 +896,7 @@
     const pts = series.filter((d) => d.mean_bad_ratio != null);
     if (pts.length < 2) {
       svg.append("text").attr("x", w / 2).attr("y", h / 2)
-        .attr("fill", "#5a6473").attr("font-size", 11).attr("text-anchor", "middle")
+        .attr("fill", "#727f92").attr("font-size", 11).attr("text-anchor", "middle")
         .attr("font-family", "IBM Plex Mono").text("insufficient history");
       return;
     }
@@ -1247,7 +1247,7 @@
   function fail(e, msg) {
     console.error(e);
     const l = el("loader"), m = l && l.querySelector(".msg");
-    if (m) m.textContent = msg || "signal lost — see console";
+    if (m) m.textContent = msg || "signal lost: see console";
   }
 
   // ---------- intro / orientation ----------
@@ -1396,7 +1396,7 @@
 
   // kick off (route any async throw to an honest loader message)
   const kick = () => initMap().catch((e) =>
-    fail(e, "couldn't start the map — see console and refresh"));
+    fail(e, "couldn't start the map: see console and refresh"));
   if (document.readyState !== "loading") kick();
   else document.addEventListener("DOMContentLoaded", kick);
 })();

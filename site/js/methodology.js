@@ -15,7 +15,7 @@
     var dark = document.documentElement.getAttribute("data-theme") !== "light";
     return {
       INK_DIM: v("--ink-dim", "#8b96a3"),
-      INK_FAINT: v("--ink-faint", "#5a6473"),
+      INK_FAINT: v("--ink-faint", "#727f92"),
       PANEL: v("--bg-panel", dark ? "#10141a" : "#ffffff"),
       WARM: dark ? "#e0673a" : "#c2531c"      // burnt orange, readable on the light panel
     };

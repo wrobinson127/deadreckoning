@@ -10,7 +10,7 @@
   --line-2:    rgba(255,255,255,0.12);
   --ink:       #e6ebf0;   /* primary text */
   --ink-dim:   #8b96a3;   /* secondary text */
-  --ink-faint: #5a6473;   /* tertiary / captions */
+  --ink-faint: #727f92;   /* tertiary / captions; raised to AA 4.5:1 on both bg tokens */
   --phosphor:  #35e0d0;   /* single cold accent — used sparingly */
   --phosphor-dim: #1c6b66;
   --warn:      #ffcf5c;

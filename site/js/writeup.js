@@ -18,7 +18,7 @@
     var dark = document.documentElement.getAttribute("data-theme") !== "light";
     C.INK = v("--ink", "#e6ebf0");
     C.INK_DIM = v("--ink-dim", "#8b96a3");
-    C.INK_FAINT = v("--ink-faint", "#5a6473");
+    C.INK_FAINT = v("--ink-faint", "#727f92");
     C.LINE = v("--line", "#2a323c");
     C.BG = v("--bg-panel", dark ? "#10141a" : "#ffffff");   // dot stroke / card ground
     C.SIGNAL = v("--phosphor", dark ? "#35e0d0" : "#0c8478");
