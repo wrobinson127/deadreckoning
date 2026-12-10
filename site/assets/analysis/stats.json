@@ -1,8 +1,8 @@
 {
   "archive": {
-    "n_days": 1386,
+    "n_days": 1387,
     "start": "2023-02-16",
-    "end": "2026-12-08"
+    "end": "2026-12-09"
   },
   "featured": [
     "baltic",
@@ -12,7 +12,7 @@
   ],
   "quadrant_medians": {
     "mean_interference": 0.116,
-    "spikiness_std": 0.1348
+    "spikiness_std": 0.135
   },
   "regions": {
     "baltic": {
@@ -8333,16 +8333,22 @@
           "r": 0.2288,
           "bm": 0.3149,
           "bs": 0.0507
+        },
+        {
+          "d": "2026-12-09",
+          "r": 0.2383,
+          "bm": 0.3129,
+          "bs": 0.0526
         }
       ],
-      "n_days": 1386,
-      "mean_interference": 0.126,
+      "n_days": 1387,
+      "mean_interference": 0.1261,
       "spikiness_std": 0.1185,
       "peak_ratio": 0.5367,
       "peak_day": "2026-05-09",
       "peak_anomaly_z": 4.37,
       "pct_days_above_band": 21.2,
-      "mean_aircraft_per_day": 12081.0,
+      "mean_aircraft_per_day": 12080.0,
       "n_events_total": 2,
       "n_events_in_window": 2,
       "classification": "chronic"
@@ -16665,16 +16671,22 @@
           "r": 0.3822,
           "bm": 0.3978,
           "bs": 0.0466
+        },
+        {
+          "d": "2026-12-09",
+          "r": 0.4091,
+          "bm": 0.3962,
+          "bs": 0.0454
         }
       ],
-      "n_days": 1294,
-      "mean_interference": 0.4779,
-      "spikiness_std": 0.1733,
+      "n_days": 1295,
+      "mean_interference": 0.4778,
+      "spikiness_std": 0.1732,
       "peak_ratio": 1.0,
       "peak_day": "2023-11-28",
       "peak_anomaly_z": 4.37,
       "pct_days_above_band": 17.1,
-      "mean_aircraft_per_day": 3439.0,
+      "mean_aircraft_per_day": 3441.0,
       "n_events_total": 2,
       "n_events_in_window": 2,
       "classification": "volatile"
@@ -24997,16 +25009,22 @@
           "r": 0.0209,
           "bm": 0.0341,
           "bs": 0.013
+        },
+        {
+          "d": "2026-12-09",
+          "r": 0.0265,
+          "bm": 0.0343,
+          "bs": 0.0129
         }
       ],
-      "n_days": 1259,
+      "n_days": 1260,
       "mean_interference": 0.106,
       "spikiness_std": 0.0865,
       "peak_ratio": 0.5448,
       "peak_day": "2024-04-04",
       "peak_anomaly_z": 4.86,
-      "pct_days_above_band": 16.8,
-      "mean_aircraft_per_day": 5985.0,
+      "pct_days_above_band": 16.7,
+      "mean_aircraft_per_day": 5988.0,
       "n_events_total": 1,
       "n_events_in_window": 1,
       "classification": "quiet"
@@ -33329,11 +33347,17 @@
           "r": 0.9667,
           "bm": 0.9697,
           "bs": 0.0219
+        },
+        {
+          "d": "2026-12-09",
+          "r": 0.898,
+          "bm": 0.9668,
+          "bs": 0.0255
         }
       ],
-      "n_days": 1296,
-      "mean_interference": 0.423,
-      "spikiness_std": 0.3573,
+      "n_days": 1297,
+      "mean_interference": 0.4234,
+      "spikiness_std": 0.3574,
       "peak_ratio": 1.0,
       "peak_day": "2026-06-18",
       "peak_anomaly_z": 4.29,
@@ -41661,16 +41685,22 @@
           "r": 0.0083,
           "bm": 0.0099,
           "bs": 0.0032
+        },
+        {
+          "d": "2026-12-09",
+          "r": 0.0105,
+          "bm": 0.0097,
+          "bs": 0.0031
         }
       ],
-      "n_days": 838,
+      "n_days": 839,
       "mean_interference": 0.0113,
       "spikiness_std": 0.0135,
       "peak_ratio": 0.1159,
       "peak_day": "2025-01-06",
       "peak_anomaly_z": 3.18,
       "pct_days_above_band": 15.4,
-      "mean_aircraft_per_day": 2724.0,
+      "mean_aircraft_per_day": 2727.0,
       "n_events_total": 2,
       "n_events_in_window": 2,
       "classification": "quiet"
@@ -49993,16 +50023,22 @@
           "r": 0.1192,
           "bm": 0.1436,
           "bs": 0.0478
+        },
+        {
+          "d": "2026-12-09",
+          "r": 0.1053,
+          "bm": 0.1413,
+          "bs": 0.048
         }
       ],
-      "n_days": 1257,
-      "mean_interference": 0.2894,
+      "n_days": 1258,
+      "mean_interference": 0.2893,
       "spikiness_std": 0.2075,
       "peak_ratio": 0.9065,
       "peak_day": "2024-04-04",
       "peak_anomaly_z": 4.26,
       "pct_days_above_band": 16.8,
-      "mean_aircraft_per_day": 620.0,
+      "mean_aircraft_per_day": 621.0,
       "n_events_total": 1,
       "n_events_in_window": 1,
       "classification": "volatile"
@@ -58325,16 +58361,22 @@
           "r": 0.2187,
           "bm": 0.0849,
           "bs": 0.0378
+        },
+        {
+          "d": "2026-12-09",
+          "r": 0.228,
+          "bm": 0.0915,
+          "bs": 0.0453
         }
       ],
-      "n_days": 1227,
-      "mean_interference": 0.0815,
-      "spikiness_std": 0.1846,
+      "n_days": 1228,
+      "mean_interference": 0.0816,
+      "spikiness_std": 0.1845,
       "peak_ratio": 0.9404,
       "peak_day": "2026-03-08",
       "peak_anomaly_z": 5.17,
-      "pct_days_above_band": 16.2,
-      "mean_aircraft_per_day": 9628.0,
+      "pct_days_above_band": 16.3,
+      "mean_aircraft_per_day": 9632.0,
       "n_events_total": 2,
       "n_events_in_window": 2,
       "classification": "episodic"
@@ -66654,6 +66696,12 @@
         },
         {
           "d": "2026-12-08",
+          "r": null,
+          "bm": null,
+          "bs": null
+        },
+        {
+          "d": "2026-12-09",
           "r": null,
           "bm": null,
           "bs": null
@@ -74989,11 +75037,17 @@
           "r": 0.6966,
           "bm": 0.4369,
           "bs": 0.1244
+        },
+        {
+          "d": "2026-12-09",
+          "r": 0.4921,
+          "bm": 0.4378,
+          "bs": 0.1247
         }
       ],
-      "n_days": 1258,
-      "mean_interference": 0.141,
-      "spikiness_std": 0.1511,
+      "n_days": 1259,
+      "mean_interference": 0.1412,
+      "spikiness_std": 0.1514,
       "peak_ratio": 0.8921,
       "peak_day": "2026-10-16",
       "peak_anomaly_z": 4.5,
@@ -83321,9 +83375,15 @@
           "r": 0.0159,
           "bm": 0.0132,
           "bs": 0.0148
+        },
+        {
+          "d": "2026-12-09",
+          "r": 0.0066,
+          "bm": 0.0134,
+          "bs": 0.0146
         }
       ],
-      "n_days": 1386,
+      "n_days": 1387,
       "mean_interference": 0.006,
       "spikiness_std": 0.0106,
       "peak_ratio": 0.0931,
@@ -83337,207 +83397,207 @@
     }
   },
   "distribution": {
-    "n_hexdays": 24431776,
+    "n_hexdays": 24456767,
     "bins": [
       {
         "x0": 0.0,
         "x1": 0.025,
-        "c": 20620171
+        "c": 20641045
       },
       {
         "x0": 0.025,
         "x1": 0.05,
-        "c": 1560945
+        "c": 1562451
       },
       {
         "x0": 0.05,
         "x1": 0.075,
-        "c": 688242
+        "c": 688941
       },
       {
         "x0": 0.075,
         "x1": 0.1,
-        "c": 356699
+        "c": 357033
       },
       {
         "x0": 0.1,
         "x1": 0.125,
-        "c": 237357
+        "c": 237613
       },
       {
         "x0": 0.125,
         "x1": 0.15,
-        "c": 192176
+        "c": 192367
       },
       {
         "x0": 0.15,
         "x1": 0.175,
-        "c": 122215
+        "c": 122357
       },
       {
         "x0": 0.175,
         "x1": 0.2,
-        "c": 65387
+        "c": 65483
       },
       {
         "x0": 0.2,
         "x1": 0.225,
-        "c": 97903
+        "c": 98038
       },
       {
         "x0": 0.225,
         "x1": 0.25,
-        "c": 37765
+        "c": 37821
       },
       {
         "x0": 0.25,
         "x1": 0.275,
-        "c": 48001
+        "c": 48071
       },
       {
         "x0": 0.275,
         "x1": 0.3,
-        "c": 39079
+        "c": 39145
       },
       {
         "x0": 0.3,
         "x1": 0.325,
-        "c": 22953
+        "c": 22996
       },
       {
         "x0": 0.325,
         "x1": 0.35,
-        "c": 32039
+        "c": 32089
       },
       {
         "x0": 0.35,
         "x1": 0.375,
-        "c": 18145
+        "c": 18177
       },
       {
         "x0": 0.375,
         "x1": 0.4,
-        "c": 18368
+        "c": 18392
       },
       {
         "x0": 0.4,
         "x1": 0.425,
-        "c": 25202
+        "c": 25236
       },
       {
         "x0": 0.425,
         "x1": 0.45,
-        "c": 16932
+        "c": 16969
       },
       {
         "x0": 0.45,
         "x1": 0.475,
-        "c": 12403
+        "c": 12414
       },
       {
         "x0": 0.475,
         "x1": 0.5,
-        "c": 5877
+        "c": 5885
       },
       {
         "x0": 0.5,
         "x1": 0.525,
-        "c": 18803
+        "c": 18825
       },
       {
         "x0": 0.525,
         "x1": 0.55,
-        "c": 8506
+        "c": 8517
       },
       {
         "x0": 0.55,
         "x1": 0.575,
-        "c": 11072
+        "c": 11086
       },
       {
         "x0": 0.575,
         "x1": 0.6,
-        "c": 13444
+        "c": 13463
       },
       {
         "x0": 0.6,
         "x1": 0.625,
-        "c": 4597
+        "c": 4602
       },
       {
         "x0": 0.625,
         "x1": 0.65,
-        "c": 8072
+        "c": 8083
       },
       {
         "x0": 0.65,
         "x1": 0.675,
-        "c": 9761
+        "c": 9779
       },
       {
         "x0": 0.675,
         "x1": 0.7,
-        "c": 5891
+        "c": 5898
       },
       {
         "x0": 0.7,
         "x1": 0.725,
-        "c": 5982
+        "c": 5994
       },
       {
         "x0": 0.725,
         "x1": 0.75,
-        "c": 3909
+        "c": 3918
       },
       {
         "x0": 0.75,
         "x1": 0.775,
-        "c": 6798
+        "c": 6811
       },
       {
         "x0": 0.775,
         "x1": 0.8,
-        "c": 4574
+        "c": 4577
       },
       {
         "x0": 0.8,
         "x1": 0.825,
-        "c": 10998
+        "c": 11015
       },
       {
         "x0": 0.825,
         "x1": 0.85,
-        "c": 8157
+        "c": 8175
       },
       {
         "x0": 0.85,
         "x1": 0.875,
-        "c": 6215
+        "c": 6221
       },
       {
         "x0": 0.875,
         "x1": 0.9,
-        "c": 7647
+        "c": 7661
       },
       {
         "x0": 0.9,
         "x1": 0.925,
-        "c": 7808
+        "c": 7828
       },
       {
         "x0": 0.925,
         "x1": 0.95,
-        "c": 6341
+        "c": 6358
       },
       {
         "x0": 0.95,
         "x1": 0.975,
-        "c": 4398
+        "c": 4406
       },
       {
         "x0": 0.975,
         "x1": 1.0,
-        "c": 60944
+        "c": 61027
       }
     ],
     "median_ratio": 0.0,
@@ -83548,8 +83608,8 @@
     "n_in_window": 14,
     "window": [
       "2023-02-16",
-      "2026-12-08"
+      "2026-12-09"
     ]
   },
-  "small_sample_note": "1386 days, 14 annotated events (14 in window) \u2014 illustrative, not established; no significance is claimed."
+  "small_sample_note": "1387 days, 14 annotated events (14 in window) \u2014 illustrative, not established; no significance is claimed."
 }
