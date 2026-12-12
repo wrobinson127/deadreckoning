@@ -302,7 +302,7 @@
     if (typeof maplibregl === "undefined" || typeof h3 === "undefined" ||
         typeof d3 === "undefined") {
       fail(new Error("map libraries unavailable"),
-           "couldn't load the map libraries: check your connection and refresh");
+           "Couldn't load the map libraries. Check your connection and refresh.");
       return;
     }
     if (!webglOK()) {
@@ -313,7 +313,7 @@
     }
     if (typeof DecompressionStream === "undefined") {
       fail(new Error("DecompressionStream unavailable"),
-           "this browser is too old to inflate the archive: please update it");
+           "This browser is too old to open the archive. Please update it.");
       return;
     }
     // Fetch + curate the style ourselves so the label surgery applies from the
@@ -1384,7 +1384,7 @@
     console.error(e);
     const l = el("loader"), m = l && l.querySelector(".msg");
     if (l) l.classList.add("failed");   // stop the spinner under the error
-    if (m) m.textContent = msg || "signal lost: see console";
+    if (m) m.textContent = msg || "Signal lost. See the browser console.";
   }
 
   // No-WebGL fallback: the nightly job renders the latest day as a still picture
@@ -1398,7 +1398,8 @@
       img.alt = `Degraded GPS share per cell on ${meta.day}, centred on the Baltic`;
       el("staticCap").innerHTML =
         `Latest day in the archive, ${escapeHtml(meta.day)}: share of aircraft reporting degraded GPS per cell. ` +
-        `A still picture with no basemap; hatched cells had too few aircraft to judge, and bare ground had no aircraft seen. ` +
+        `A still picture with no basemap; hatched cells had too few aircraft to judge, bare ground had no aircraft seen, ` +
+        `and dashed outlines mark closed or reduced-coverage airspace. ` +
         `<a href="methodology.html">Methodology</a> · <a href="validation.html">Validation</a>`;
       el("staticDay").hidden = false;
       el("loader").classList.add("has-static");
@@ -1554,7 +1555,7 @@
 
   // kick off (route any async throw to an honest loader message)
   const kick = () => initMap().catch((e) =>
-    fail(e, "couldn't start the map: see console and refresh"));
+    fail(e, "Couldn't start the map. See the browser console and refresh."));
   if (document.readyState !== "loading") kick();
   else document.addEventListener("DOMContentLoaded", kick);
 })();

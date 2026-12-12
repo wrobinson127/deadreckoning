@@ -725,6 +725,8 @@ html[data-theme="light"] { --ink-faint: #5a6673; }
 .panel.collapsible:not(.readout) { padding-top: 30px; }
 .collapsible > h3 { padding-right: 0; }
 
+.legend .swatch-row[hidden] { display: none; }
+
 /* F13: fade the region list's bottom edge while more rows sit below it */
 .region-list.more-below {
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);

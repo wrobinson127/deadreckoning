@@ -38,12 +38,14 @@ THEMES = {
     "dark": {
         "bg": "#0a0c0f", "quiet": "#6aa79c", "quiet_op": 0.14,
         "hatch": (150 / 255, 165 / 255, 180 / 255, 0.55),
-        "raw": ["#8e4e3c", "#b0401e", "#cc3d18", "#ef6f1c", "#f9a838", "#fbd66b", "#fdf1b8"],
+        "raw": ["#8e4e3c", "#9a4a34", "#b0401e", "#cc3d18", "#ef6f1c", "#f9a838", "#fbd66b", "#fdf1b8"],
+        "airspace": "#b39ddb",
     },
     "light": {
         "bg": "#e9edf2", "quiet": "#3f9184", "quiet_op": 0.24,
         "hatch": (40 / 255, 52 / 255, 68 / 255, 0.35),
         "raw": ["#ead9bc", "#eeb85e", "#e07d22", "#c6401a", "#961c0f", "#5c0c06"],
+        "airspace": "#6d4fb0",
     },
 }
 RAW_GAMMA = 0.6            # app.js RAW_GAMMA
@@ -104,6 +106,21 @@ def render(out: str, theme: str = "dark", width_px: int = 1440, height_px: int =
     aspect = 1 / 0.6
     cx = (lon0 + lon1) / 2
     half = (width_px / height_px) * (lat1 - lat0) * aspect / 2
+    # Airspace context outlines (closed / reduced coverage / test areas), dashed
+    # violet as on the live map, so blind airspace never reads as plain ground.
+    try:
+        with open(repo_path("content", "airspace.geojson"), encoding="utf-8") as f:
+            zones = json.load(f).get("features", [])
+    except (OSError, ValueError):
+        zones = []
+    for z in zones:
+        g = z.get("geometry") or {}
+        polys = [g["coordinates"]] if g.get("type") == "Polygon" else \
+            (g["coordinates"] if g.get("type") == "MultiPolygon" else [])
+        for poly in polys:
+            for ring in poly[:1]:
+                ax.plot([p[0] for p in ring], [p[1] for p in ring], color=T["airspace"],
+                        linewidth=1.3, linestyle=(0, (4, 2.5)), alpha=0.9)
     ax.set_xlim(cx - half, cx + half)
     ax.set_ylim(lat0, lat1)
     ax.set_aspect(aspect)
