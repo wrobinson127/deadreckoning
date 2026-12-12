@@ -77,6 +77,12 @@
   const FILL_OP_MAX = 0.72;      // cap so the basemap/geography ghosts through at peak
   const RAW_GAMMA = 0.6;         // <1: nonlinear boost so mid-range degraded % carries more energy
   const EXTREME_RATIO = 0.85;    // degraded hexes at/above this get a subtle glow (raw view)
+  // The "Quiet coverage" and "Low-sample cells" checkboxes dim these two layers
+  // but never hide them: they are what separates "no data" from "nothing
+  // happened", and uncertainty displays may not be hidden (DESIGN.md).
+  const HATCH_OP = 0.55;         // low-sample hatch, checkbox on
+  const HATCH_OP_DIM = 0.3;      // checkbox off: dimmer, still visible
+  const QUIET_DIM = 0.5;         // carpet opacity multiplier with its checkbox off
 
   // Airspace-context outlines: violet, chosen over warm/orange because warm hues
   // collapse toward the anomaly ramp / reserved extreme-red under red-green CVD,
@@ -472,14 +478,13 @@
       },
     }, before);
     // Low-sample hatch — distinct "too few aircraft to judge" state. Default ON
-    // (the sensor-desert must not read as calm; toggled off via "Low-sample cells").
+    // (the sensor-desert must not read as calm; "Low-sample cells" only dims it).
     map.addLayer({
       id: "hex-insuf", type: "fill", source: "hexes",
       paint: {
         "fill-pattern": "hatch",
-        "fill-opacity": ["case", ["==", ["feature-state", "k"], "insuf"], 0.55, 0],
+        "fill-opacity": ["case", ["==", ["feature-state", "k"], "insuf"], HATCH_OP, 0],
       },
-      layout: { visibility: "none" },
     }, before);
 
     raiseBorders();
@@ -1214,18 +1219,22 @@
     el("legendCap").textContent = L.cap || "";
     // The quiet carpet is context for the signal views; in Coverage mode the
     // density ramp already shows "how heavily watched", so hide it to avoid tinting.
-    const showCarpet = state.quiet && mode !== "coverage";
+    // (Its checkbox only dims it; see setQuiet.)
+    const showCarpet = mode !== "coverage";
     if (map.getLayer("hex-quiet"))
       map.setLayoutProperty("hex-quiet", "visibility", showCarpet ? "visible" : "none");
     renderDay();   // also refreshes the readout in the new mode
   }
   function setQuiet(on) {
     state.quiet = on;
-    map.setLayoutProperty("hex-quiet", "visibility", on ? "visible" : "none");
+    const op = pal().quietOp * (on ? 1 : QUIET_DIM);
+    map.setPaintProperty("hex-quiet", "fill-opacity",
+      ["case", ["==", ["feature-state", "k"], "val"], op, 0]);
   }
   function setHatch(on) {
     state.hatch = on;
-    map.setLayoutProperty("hex-insuf", "visibility", on ? "visible" : "none");
+    map.setPaintProperty("hex-insuf", "fill-opacity",
+      ["case", ["==", ["feature-state", "k"], "insuf"], on ? HATCH_OP : HATCH_OP_DIM, 0]);
   }
   // Basemap layer toggles (city labels/dots; admin-1 "regional" boundary lines).
   // Layer ids are per-theme (dark and positron name these differently).
@@ -1341,7 +1350,7 @@
           airspaceEl = el("airspaceToggle"),
           citiesEl = el("citiesToggle"), regionalEl = el("regionalToggle");
     quietEl.checked = state.quiet;      // default on
-    hatchEl.checked = state.hatch;      // default off
+    hatchEl.checked = state.hatch;      // default on
     airspaceEl.checked = state.airspaceOn;  // default on
     citiesEl.checked = state.cities;    // default on
     regionalEl.checked = state.regional;// default off
