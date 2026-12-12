@@ -384,7 +384,7 @@
     // the app never hangs on a slow/unreachable tile CDN.
     setTimeout(() => {
       const l = el("loader");
-      if (l && !l.classList.contains("hide")) {
+      if (l && !l.classList.contains("hide") && !l.classList.contains("failed")) {
         l.querySelector(".msg").textContent = "acquiring signal: loading the archive…";
       }
     }, 8000);
@@ -913,11 +913,13 @@
     }
     el("drawer").classList.add("open");
     el("drawer").setAttribute("aria-hidden", "false");
+    el("map").classList.add("drawer-open");
   }
 
   function closeRegion() {
     el("drawer").classList.remove("open");
     el("drawer").setAttribute("aria-hidden", "true");
+    el("map").classList.remove("drawer-open");
     state.activeRegion = null;
     document.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
   }
@@ -1196,7 +1198,8 @@
       }));
     el("dpPrev").disabled = ym(y, m) <= first.slice(0, 7);
     el("dpNext").disabled = ym(y, m) >= last.slice(0, 7);
-    el("dpFoot").textContent = `${days.length} days · ${first} to ${last}`;
+    el("dpFoot").innerHTML = `${days.length} days · <span class="nw">${escapeHtml(first)}</span>`
+      + ` to <span class="nw">${escapeHtml(last)}</span>`;
   }
 
   // ---------- mode / coverage ----------
@@ -1285,6 +1288,7 @@
   function fail(e, msg) {
     console.error(e);
     const l = el("loader"), m = l && l.querySelector(".msg");
+    if (l) l.classList.add("failed");   // stop the spinner under the error
     if (m) m.textContent = msg || "signal lost: see console";
   }
 

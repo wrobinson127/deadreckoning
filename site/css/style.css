@@ -146,6 +146,7 @@ header.topbar {
 .dp-day.cur { outline: 1px solid var(--phosphor); outline-offset: -1px; color: var(--phosphor); }
 .dp-day.empty { visibility: hidden; }
 .dp-foot { font-size: 10px; color: var(--ink-faint); margin-top: 9px; text-align: center; }
+.dp-foot .nw { white-space: nowrap; }   /* never split a date at its hyphens */
 .brand {
   font-family: var(--mono);
   font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase;
@@ -167,7 +168,9 @@ header.topbar {
 .topbar nav a:hover { color: var(--phosphor); text-decoration: none; }
 .byline { color: var(--ink-faint); font-size: 11px; letter-spacing: 0.04em; }
 .byline:hover { color: var(--phosphor); text-decoration: none; }
-@media (max-width: 760px) { .byline { display: none; } }
+/* The date chip is centred in the bar; below about 1360px the byline runs
+   under it (measured: byline left edge = width - 587px), so drop it there. */
+@media (max-width: 1360px) { .byline { display: none; } }
 
 /* ---- map ---- */
 #map { position: relative; width: 100%; height: 100%; background: var(--bg); }
@@ -252,7 +255,10 @@ header.topbar {
 /* right-hand column: legend stacked over the watch-regions box (keeps the
    bottom-right corner free for the zoom control) */
 .right-stack { top: 14px; right: 14px; display: flex; flex-direction: column;
-  gap: 10px; align-items: flex-end; max-height: calc(100% - 28px); }
+  gap: 10px; align-items: flex-end;
+  /* stop above the bottom-right zoom + attribution controls (about 120px tall),
+     so they never sit on the region list when the map is short */
+  max-height: calc(100% - 148px); }
 /* legend ramp */
 .legend { position: relative; width: 196px; }
 /* 2.3 — the ramp is the legend's hero object: a taller, inset instrument scale
@@ -333,6 +339,10 @@ header.topbar {
   display: flex; flex-direction: column; overflow: hidden;
 }
 .drawer.open { transform: translateX(0); }
+/* with the drawer open, slide the zoom + attribution controls clear of it */
+@media (min-width: 761px) {
+  #map.drawer-open .maplibregl-ctrl-bottom-right { right: min(360px, 88vw); }
+}
 .drawer header { display: flex; align-items: flex-start; justify-content: space-between;
   padding: 16px 18px 12px; border-bottom: 1px solid var(--line); }
 .drawer h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: 0.01em; }
@@ -649,6 +659,7 @@ input.slider::-moz-range-thumb { width:14px; height:14px; border-radius:50%;
 .loader { position:fixed; inset:0; z-index:50; display:grid; place-items:center;
   background:var(--bg); transition:opacity .4s; overflow:hidden; }
 .loader.hide { opacity:0; pointer-events:none; }
+.loader.failed .sweep { display:none; }   /* stopped: nothing is loading any more */
 .loader .core { position:relative; z-index:1; text-align:center; }
 .loader .sweep { width:54px; height:54px; margin:0 auto 16px; border-radius:50%;
   border:2px solid var(--line-2); border-top-color:var(--phosphor); animation:spin 1s linear infinite; }
