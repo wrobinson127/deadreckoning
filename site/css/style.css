@@ -146,6 +146,7 @@ header.topbar {
 .dp-day.cur { outline: 1px solid var(--phosphor); outline-offset: -1px; color: var(--phosphor); }
 .dp-day.empty { visibility: hidden; }
 .dp-foot { font-size: 10px; color: var(--ink-faint); margin-top: 9px; text-align: center; }
+.dp-foot .nw { white-space: nowrap; }   /* never split a date at its hyphens */
 .brand {
   font-family: var(--mono);
   font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase;
@@ -167,10 +168,16 @@ header.topbar {
 .topbar nav a:hover { color: var(--phosphor); text-decoration: none; }
 .byline { color: var(--ink-faint); font-size: 11px; letter-spacing: 0.04em; }
 .byline:hover { color: var(--phosphor); text-decoration: none; }
-@media (max-width: 760px) { .byline { display: none; } }
+/* The date chip is centred in the bar; below about 1360px the byline runs
+   under it (measured: byline left edge = width - 587px), so drop it there. */
+@media (max-width: 1360px) { .byline { display: none; } }
 
 /* ---- map ---- */
 #map { position: relative; width: 100%; height: 100%; background: var(--bg); }
+/* MapLibre's stylesheet sets a Helvetica/Arial font shorthand on the map
+   container, and every overlay panel sits inside #map. Restore the site's
+   family only, so MapLibre's 12px/20px sizing is left as it was. */
+.maplibregl-map { font-family: var(--sans); }
 /* above the bottom chrome (scrubber/trend band, z-index 5) so the expanded
    attribution + zoom controls aren't covered by it on mobile. */
 .maplibregl-ctrl-bottom-right { z-index: 6; }
@@ -248,7 +255,10 @@ header.topbar {
 /* right-hand column: legend stacked over the watch-regions box (keeps the
    bottom-right corner free for the zoom control) */
 .right-stack { top: 14px; right: 14px; display: flex; flex-direction: column;
-  gap: 10px; align-items: flex-end; max-height: calc(100% - 28px); }
+  gap: 10px; align-items: flex-end;
+  /* stop above the bottom-right zoom + attribution controls (about 120px tall),
+     so they never sit on the region list when the map is short */
+  max-height: calc(100% - 148px); }
 /* legend ramp */
 .legend { position: relative; width: 196px; }
 /* 2.3 — the ramp is the legend's hero object: a taller, inset instrument scale
@@ -257,7 +267,7 @@ header.topbar {
   border: 1px solid var(--line); box-shadow: inset 0 1px 2px rgba(0,0,0,0.30); }
 .legend-cap { font-size: 11px; line-height: 1.42; color: var(--ink-dim); margin: 3px 0 1px; }
 .ramp.anom { background: linear-gradient(90deg,#000004,#3b0f70,#8c2981,#de4968,#fe9f6d,#fcfdbf); }
-.ramp.raw  { background: linear-gradient(90deg,#150c0a,#4a1710,#8f2214,#cc3d18,#ef6f1c,#f9a838,#fbd66b,#fdf1b8); }
+.ramp.raw  { background: linear-gradient(90deg,#8e4e3c,#9a4a34,#b0401e,#cc3d18,#ef6f1c,#f9a838,#fbd66b,#fdf1b8); }
 .ramp.cov  { background: linear-gradient(90deg,#111c28,#25415c,#3a6690,#6098c0,#a6cbe4); }
 .ramp-labels { display: flex; justify-content: space-between;
   font-family: var(--mono); font-size: 10px; color: var(--ink-faint); }
@@ -266,6 +276,8 @@ header.topbar {
 .swatch { width:16px; height:12px; border-radius:2px; border:1px solid var(--line-2); }
 .swatch.quiet { background-color:#3d726a; }
 .swatch.outlined { background:transparent; border:1px dashed #b39ddb; }
+/* bare ground: the map draws no cell where no aircraft was seen that day */
+.swatch.nocell { background:var(--bg); }
 .swatch.insufficient {
   background-color:#232a33;
   background-image: repeating-linear-gradient(45deg,
@@ -293,6 +305,10 @@ header.topbar {
 .conf.medium { color: var(--warn); }
 .conf.insufficient { color: var(--ink-faint); }
 .readout.empty .big { color: var(--ink-faint); }
+/* below the aircraft floor: no value, so no big confident numeral */
+.readout.low-sample { border-left-color: var(--line-2); }
+.readout.low-sample .big { color: var(--ink-faint); font-size: 16px; font-weight: 500;
+  line-height: 1.3; }
 
 /* pinned affected-aircraft list (click a degraded cell).
    The readout is already position:absolute (via .map-overlay), so it is the
@@ -323,6 +339,12 @@ header.topbar {
   display: flex; flex-direction: column; overflow: hidden;
 }
 .drawer.open { transform: translateX(0); }
+/* controls beside the right column when the map is too short to stack them (JS) */
+#map.ctrl-beside .maplibregl-ctrl-bottom-right { right: 220px; }
+/* with the drawer open, slide the zoom + attribution controls clear of it */
+@media (min-width: 761px) {
+  #map.drawer-open .maplibregl-ctrl-bottom-right { right: min(360px, 88vw); }
+}
 .drawer header { display: flex; align-items: flex-start; justify-content: space-between;
   padding: 16px 18px 12px; border-bottom: 1px solid var(--line); }
 .drawer h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: 0.01em; }
@@ -359,7 +381,7 @@ header.topbar {
 .needs-source { color: var(--warn); font-family: var(--mono); font-size: 11px; }
 
 /* watch-regions box: docked under the legend in the right-hand column */
-.region-box { position: relative; width: 196px; min-height: 0; max-height: 300px;
+.region-box { position: relative; width: 196px; min-height: 140px; max-height: 300px;
   display: flex; flex-direction: column; }
 .region-list { display: flex; flex-direction: column; gap: 4px;
   overflow-y: auto; margin-top: 2px; }
@@ -403,7 +425,7 @@ header.topbar {
   border-left-color: transparent; border-right-color: var(--line-2); }
 .collapsible > h3 { padding-right: 74px; }
 /* folded: the box becomes just the tab — an obvious, findable label chip */
-.collapsible.collapsed { min-width: 0 !important; width: auto !important;
+.collapsible.collapsed { min-width: 0 !important; min-height: 0 !important; width: auto !important;
   max-height: none !important; padding: 0 !important; border: none !important;
   background: none !important; backdrop-filter: none !important; }
 .collapsible.collapsed > *:not(.collapse-btn) { display: none !important; }
@@ -476,6 +498,11 @@ header.topbar {
 .track .fill { position:absolute; top:0; left:0; height:100%; background:var(--phosphor-dim);
   border-radius:2px; }
 .ticks { position:absolute; top:0; left:0; right:0; height:100%; }
+/* event pins sit above the range input so hover and click reach them; the rest
+   of the tick layer lets pointer events through to the slider. */
+.ticks { z-index: 2; pointer-events: none; }
+.tick.event { pointer-events: auto; }
+input.slider { z-index: 1; }
 .tick { position:absolute; top:50%; width:2px; height:12px; transform:translate(-50%,-50%);
   background: var(--ink-faint); border-radius:1px; }
 .tick.nodata { background: repeating-linear-gradient(0deg,var(--ink-faint) 0 2px,transparent 2px 4px);
@@ -634,6 +661,7 @@ input.slider::-moz-range-thumb { width:14px; height:14px; border-radius:50%;
 .loader { position:fixed; inset:0; z-index:50; display:grid; place-items:center;
   background:var(--bg); transition:opacity .4s; overflow:hidden; }
 .loader.hide { opacity:0; pointer-events:none; }
+.loader.failed .sweep { display:none; }   /* stopped: nothing is loading any more */
 .loader .core { position:relative; z-index:1; text-align:center; }
 .loader .sweep { width:54px; height:54px; margin:0 auto 16px; border-radius:50%;
   border:2px solid var(--line-2); border-top-color:var(--phosphor); animation:spin 1s linear infinite; }

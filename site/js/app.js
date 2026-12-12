@@ -77,6 +77,12 @@
   const FILL_OP_MAX = 0.72;      // cap so the basemap/geography ghosts through at peak
   const RAW_GAMMA = 0.6;         // <1: nonlinear boost so mid-range degraded % carries more energy
   const EXTREME_RATIO = 0.85;    // degraded hexes at/above this get a subtle glow (raw view)
+  // The "Quiet coverage" and "Low-sample cells" checkboxes dim these two layers
+  // but never hide them: they are what separates "no data" from "nothing
+  // happened", and uncertainty displays may not be hidden (DESIGN.md).
+  const HATCH_OP = 0.55;         // low-sample hatch, checkbox on
+  const HATCH_OP_DIM = 0.3;      // checkbox off: dimmer, still visible
+  const QUIET_DIM = 0.5;         // carpet opacity multiplier with its checkbox off
 
   // Airspace-context outlines: violet, chosen over warm/orange because warm hues
   // collapse toward the anomaly ramp / reserved extreme-red under red-green CVD,
@@ -126,6 +132,7 @@
     eventMarkers: [],     // live maplibregl.Marker pins for the current day
     regionCentroids: {},  // rid -> [lon,lat] cache
     pinnedHex: null,      // hex id pinned in the readout (affected-aircraft view)
+    hoverHex: null,       // hex id under the cursor, so a day or mode change can refresh the readout
   };
 
   // Preview builds (localhost) show draft content; the public origin never does.
@@ -377,7 +384,7 @@
     // the app never hangs on a slow/unreachable tile CDN.
     setTimeout(() => {
       const l = el("loader");
-      if (l && !l.classList.contains("hide")) {
+      if (l && !l.classList.contains("hide") && !l.classList.contains("failed")) {
         l.querySelector(".msg").textContent = "acquiring signal: loading the archive…";
       }
     }, 8000);
@@ -471,14 +478,13 @@
       },
     }, before);
     // Low-sample hatch — distinct "too few aircraft to judge" state. Default ON
-    // (the sensor-desert must not read as calm; toggled off via "Low-sample cells").
+    // (the sensor-desert must not read as calm; "Low-sample cells" only dims it).
     map.addLayer({
       id: "hex-insuf", type: "fill", source: "hexes",
       paint: {
         "fill-pattern": "hatch",
-        "fill-opacity": ["case", ["==", ["feature-state", "k"], "insuf"], 0.55, 0],
+        "fill-opacity": ["case", ["==", ["feature-state", "k"], "insuf"], HATCH_OP, 0],
       },
-      layout: { visibility: "none" },
     }, before);
 
     raiseBorders();
@@ -629,6 +635,7 @@
     }
     state.prevActive = nextActive;
     state.dayData = entry.byHex;
+    refreshReadout();
     el("scrubMeta").textContent =
       `${entry.records.length.toLocaleString()} cells · ${nHigh.toLocaleString()} high-confidence`;
   }
@@ -641,6 +648,7 @@
     // stale day over a newer one. Only the most recent navigation may render.
     const token = ++state.navToken;
     clearPin();   // a pinned cell's affected-aircraft list is day-specific
+    resetReadout();   // never show the previous day's value under the new date
     const day = state.manifest.days[idx];
     el("mapDate").textContent = fmtDate(day);
     el("slider").value = idx;
@@ -668,13 +676,18 @@
     map.on("mousemove", "hex-fill", (e) => {
       if (state.pinnedHex) return;   // a pinned readout is not disturbed by hover
       const f = e.features && e.features[0];
-      if (!f) return;
+      const rec = f && state.dayData && state.dayData.get(f.id);
+      // The source keeps every cell ever loaded, so a cell with no record today
+      // is empty ground for this day: clear rather than keep the last value.
+      if (!rec) { state.hoverHex = null; map.getCanvas().style.cursor = ""; resetReadout(); return; }
       map.getCanvas().style.cursor = "crosshair";
-      const rec = state.dayData && state.dayData.get(f.id);
-      if (rec) showReadout(rec);
+      state.hoverHex = f.id;
+      showReadout(rec);
     });
     map.on("mouseleave", "hex-fill", () => {
       map.getCanvas().style.cursor = "";
+      state.hoverHex = null;
+      if (!state.pinnedHex) resetReadout();
     });
     map.on("click", (e) => {
       // Airspace zone takes precedence — clicking a zone outline opens its card.
@@ -715,6 +728,11 @@
   function clearPin() {
     if (!state.pinnedHex) return;
     state.pinnedHex = null;
+    resetReadout();
+  }
+  // Unconditional reset to the empty state (day change, empty ground, unpin).
+  function resetReadout() {
+    if (state.pinnedHex) return;
     el("roClose").hidden = true;
     el("roFlights").hidden = true;
     el("roFlights").innerHTML = "";
@@ -724,6 +742,15 @@
     el("roAircraft").textContent = "tap a cell";
     el("roConf").textContent = "";
     el("roConf").className = "conf";
+    el("readout").classList.remove("low-sample");
+  }
+  // After a day or mode change: redraw the pinned or hovered cell from the
+  // current day's data, or clear the readout if that cell has no record now.
+  function refreshReadout() {
+    const id = state.pinnedHex || state.hoverHex;
+    const rec = id && state.dayData && state.dayData.get(id);
+    if (rec) showReadout(rec, !!state.pinnedHex);
+    else { state.pinnedHex = null; resetReadout(); }
   }
 
   // unix-seconds -> UTC HH:MM (aggregates and dates are UTC everywhere)
@@ -739,12 +766,19 @@
     ro.classList.remove("collapsed");   // pop open if it was folded (mobile default)
     const z = anomalyZ(rec);
     const br = Number(rec.bad_ratio) || 0, na = Number(rec.n_aircraft) || 0;
-    if (state.mode === "anomaly") {
+    // Below the aircraft floor (the same test the map's hatch uses) there is no
+    // value to show: muted, the legend's low-sample label, and the count only.
+    const low = na < state.floor;
+    ro.classList.toggle("low-sample", low);
+    if (low) {
+      el("roVal").textContent = "too few aircraft";
+      el("roAircraft").textContent = `${na} aircraft`;
+    } else if (state.mode === "anomaly") {
       el("roVal").textContent = z == null ? "–" : (z >= 0 ? "+" : "") + z.toFixed(1) + "σ";
     } else {
       el("roVal").textContent = (br * 100).toFixed(0) + "%";
     }
-    el("roAircraft").textContent = `${na} aircraft · ${(br * 100).toFixed(0)}% degraded`;
+    if (!low) el("roAircraft").textContent = `${na} aircraft · ${(br * 100).toFixed(0)}% degraded`;
     const c = el("roConf");
     c.textContent = rec.confidence;
     c.className = "conf " + rec.confidence;
@@ -879,11 +913,13 @@
     }
     el("drawer").classList.add("open");
     el("drawer").setAttribute("aria-hidden", "false");
+    el("map").classList.add("drawer-open");
   }
 
   function closeRegion() {
     el("drawer").classList.remove("open");
     el("drawer").setAttribute("aria-hidden", "true");
+    el("map").classList.remove("drawer-open");
     state.activeRegion = null;
     document.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
   }
@@ -1162,7 +1198,8 @@
       }));
     el("dpPrev").disabled = ym(y, m) <= first.slice(0, 7);
     el("dpNext").disabled = ym(y, m) >= last.slice(0, 7);
-    el("dpFoot").textContent = `${days.length} days · ${first} to ${last}`;
+    el("dpFoot").innerHTML = `${days.length} days · <span class="nw">${escapeHtml(first)}</span>`
+      + ` to <span class="nw">${escapeHtml(last)}</span>`;
   }
 
   // ---------- mode / coverage ----------
@@ -1185,18 +1222,23 @@
     el("legendCap").textContent = L.cap || "";
     // The quiet carpet is context for the signal views; in Coverage mode the
     // density ramp already shows "how heavily watched", so hide it to avoid tinting.
-    const showCarpet = state.quiet && mode !== "coverage";
+    // (Its checkbox only dims it; see setQuiet.)
+    const showCarpet = mode !== "coverage";
     if (map.getLayer("hex-quiet"))
       map.setLayoutProperty("hex-quiet", "visibility", showCarpet ? "visible" : "none");
-    renderDay();
+    renderDay();   // also refreshes the readout in the new mode
+    requestAnimationFrame(placeControls);   // legend height changes with the mode
   }
   function setQuiet(on) {
     state.quiet = on;
-    map.setLayoutProperty("hex-quiet", "visibility", on ? "visible" : "none");
+    const op = pal().quietOp * (on ? 1 : QUIET_DIM);
+    map.setPaintProperty("hex-quiet", "fill-opacity",
+      ["case", ["==", ["feature-state", "k"], "val"], op, 0]);
   }
   function setHatch(on) {
     state.hatch = on;
-    map.setLayoutProperty("hex-insuf", "visibility", on ? "visible" : "none");
+    map.setPaintProperty("hex-insuf", "fill-opacity",
+      ["case", ["==", ["feature-state", "k"], "insuf"], on ? HATCH_OP : HATCH_OP_DIM, 0]);
   }
   // Basemap layer toggles (city labels/dots; admin-1 "regional" boundary lines).
   // Layer ids are per-theme (dark and positron name these differently).
@@ -1236,6 +1278,20 @@
     map.fitBounds([[minX, minY], [maxX, maxY]], { padding: 90, maxZoom: 6, duration: 700 });
   }
 
+  // On short maps (timeline open at 1024x768) the right column cannot stop
+  // above the zoom + attribution controls without losing the region list, so
+  // move the controls left of the column instead. Re-checked on resize and fold.
+  function placeControls() {
+    const rs = document.querySelector(".right-stack"),
+          cc = document.querySelector(".maplibregl-ctrl-bottom-right");
+    if (!rs || !cc) return;
+    el("map").classList.remove("ctrl-beside");
+    // the column's children can overflow its max-height, so measure them
+    const bottom = Math.max(...[...rs.children].map((c) => c.getBoundingClientRect().bottom));
+    const b = cc.getBoundingClientRect();
+    if (bottom > b.top + 8) el("map").classList.add("ctrl-beside");
+  }
+
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, (m) =>
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
@@ -1247,6 +1303,7 @@
   function fail(e, msg) {
     console.error(e);
     const l = el("loader"), m = l && l.querySelector(".msg");
+    if (l) l.classList.add("failed");   // stop the spinner under the error
     if (m) m.textContent = msg || "signal lost: see console";
   }
 
@@ -1312,7 +1369,7 @@
           airspaceEl = el("airspaceToggle"),
           citiesEl = el("citiesToggle"), regionalEl = el("regionalToggle");
     quietEl.checked = state.quiet;      // default on
-    hatchEl.checked = state.hatch;      // default off
+    hatchEl.checked = state.hatch;      // default on
     airspaceEl.checked = state.airspaceOn;  // default on
     citiesEl.checked = state.cities;    // default on
     regionalEl.checked = state.regional;// default off
@@ -1366,6 +1423,7 @@
         // the trend svg has zero width while the scrubber is folded, so redraw it
         // once the timeline is expanded and the strip has a measurable width.
         if (box.id === "scrubber" && !box.classList.contains("collapsed")) drawTrend();
+        requestAnimationFrame(placeControls);
       }));
     // The timeline starts folded for everyone — the map is the hero; the "timeline"
     // tab at bottom-center reveals the scrubber when the reader wants to move in time.
@@ -1388,9 +1446,11 @@
       else if (e.key === "Escape") closeRegion();
     });
 
+    window.addEventListener("resize", () => requestAnimationFrame(placeControls));
     setMode(state.mode);      // sync legend/buttons to the default view
     await goTo(n - 1);        // newest day
     el("loader").classList.add("hide");
+    placeControls();
     maybeShowIntro();
   }
 
