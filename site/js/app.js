@@ -1227,6 +1227,7 @@
     if (map.getLayer("hex-quiet"))
       map.setLayoutProperty("hex-quiet", "visibility", showCarpet ? "visible" : "none");
     renderDay();   // also refreshes the readout in the new mode
+    requestAnimationFrame(placeControls);   // legend height changes with the mode
   }
   function setQuiet(on) {
     state.quiet = on;

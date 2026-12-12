@@ -11,11 +11,13 @@
     dark: {
       extreme: "#ff5a48",
       // inferno-style WARM ramp: dark (low) -> pale (high) reads as heat on black.
-      // The low end starts at 3:1 against the --bg ground (#8e4e3c is 3.08:1) so
-      // a measured low value never reads as bare, unwatched ground. Stops rise
-      // monotonically in luminance (0.115, 0.130, 0.162, ...).
+      // The low end starts at 3:1 against the --bg ground (#8e4e3c is 3.08:1).
+      // Only the first three of the eight stops changed, so every value from
+      // #cc3d18 up keeps its old colour. Luminance rises monotonically
+      // (0.115, 0.120, 0.130, 0.162, ...). Cells are drawn at 0.72*t opacity, so
+      // the 3:1 holds for the stop itself and the legend, not for faint cells.
       raw: d3.interpolateRgbBasis([
-        "#8e4e3c", "#b0401e", "#cc3d18", "#ef6f1c", "#f9a838", "#fbd66b", "#fdf1b8",
+        "#8e4e3c", "#9a4a34", "#b0401e", "#cc3d18", "#ef6f1c", "#f9a838", "#fbd66b", "#fdf1b8",
       ]),
       // muted steel-blue traffic density: dark (low) -> pale (high)
       cov: d3.interpolateRgbBasis(["#111c28", "#25415c", "#3a6690", "#6098c0", "#a6cbe4"]),
