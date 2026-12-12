@@ -126,6 +126,7 @@
     eventMarkers: [],     // live maplibregl.Marker pins for the current day
     regionCentroids: {},  // rid -> [lon,lat] cache
     pinnedHex: null,      // hex id pinned in the readout (affected-aircraft view)
+    hoverHex: null,       // hex id under the cursor, so a day or mode change can refresh the readout
   };
 
   // Preview builds (localhost) show draft content; the public origin never does.
@@ -629,6 +630,7 @@
     }
     state.prevActive = nextActive;
     state.dayData = entry.byHex;
+    refreshReadout();
     el("scrubMeta").textContent =
       `${entry.records.length.toLocaleString()} cells · ${nHigh.toLocaleString()} high-confidence`;
   }
@@ -641,6 +643,7 @@
     // stale day over a newer one. Only the most recent navigation may render.
     const token = ++state.navToken;
     clearPin();   // a pinned cell's affected-aircraft list is day-specific
+    resetReadout();   // never show the previous day's value under the new date
     const day = state.manifest.days[idx];
     el("mapDate").textContent = fmtDate(day);
     el("slider").value = idx;
@@ -668,13 +671,18 @@
     map.on("mousemove", "hex-fill", (e) => {
       if (state.pinnedHex) return;   // a pinned readout is not disturbed by hover
       const f = e.features && e.features[0];
-      if (!f) return;
+      const rec = f && state.dayData && state.dayData.get(f.id);
+      // The source keeps every cell ever loaded, so a cell with no record today
+      // is empty ground for this day: clear rather than keep the last value.
+      if (!rec) { state.hoverHex = null; map.getCanvas().style.cursor = ""; resetReadout(); return; }
       map.getCanvas().style.cursor = "crosshair";
-      const rec = state.dayData && state.dayData.get(f.id);
-      if (rec) showReadout(rec);
+      state.hoverHex = f.id;
+      showReadout(rec);
     });
     map.on("mouseleave", "hex-fill", () => {
       map.getCanvas().style.cursor = "";
+      state.hoverHex = null;
+      if (!state.pinnedHex) resetReadout();
     });
     map.on("click", (e) => {
       // Airspace zone takes precedence — clicking a zone outline opens its card.
@@ -715,6 +723,11 @@
   function clearPin() {
     if (!state.pinnedHex) return;
     state.pinnedHex = null;
+    resetReadout();
+  }
+  // Unconditional reset to the empty state (day change, empty ground, unpin).
+  function resetReadout() {
+    if (state.pinnedHex) return;
     el("roClose").hidden = true;
     el("roFlights").hidden = true;
     el("roFlights").innerHTML = "";
@@ -724,6 +737,15 @@
     el("roAircraft").textContent = "tap a cell";
     el("roConf").textContent = "";
     el("roConf").className = "conf";
+    el("readout").classList.remove("low-sample");
+  }
+  // After a day or mode change: redraw the pinned or hovered cell from the
+  // current day's data, or clear the readout if that cell has no record now.
+  function refreshReadout() {
+    const id = state.pinnedHex || state.hoverHex;
+    const rec = id && state.dayData && state.dayData.get(id);
+    if (rec) showReadout(rec, !!state.pinnedHex);
+    else { state.pinnedHex = null; resetReadout(); }
   }
 
   // unix-seconds -> UTC HH:MM (aggregates and dates are UTC everywhere)
@@ -739,12 +761,19 @@
     ro.classList.remove("collapsed");   // pop open if it was folded (mobile default)
     const z = anomalyZ(rec);
     const br = Number(rec.bad_ratio) || 0, na = Number(rec.n_aircraft) || 0;
-    if (state.mode === "anomaly") {
+    // Below the aircraft floor (the same test the map's hatch uses) there is no
+    // value to show: muted, the legend's low-sample label, and the count only.
+    const low = na < state.floor;
+    ro.classList.toggle("low-sample", low);
+    if (low) {
+      el("roVal").textContent = "too few aircraft";
+      el("roAircraft").textContent = `${na} aircraft`;
+    } else if (state.mode === "anomaly") {
       el("roVal").textContent = z == null ? "–" : (z >= 0 ? "+" : "") + z.toFixed(1) + "σ";
     } else {
       el("roVal").textContent = (br * 100).toFixed(0) + "%";
     }
-    el("roAircraft").textContent = `${na} aircraft · ${(br * 100).toFixed(0)}% degraded`;
+    if (!low) el("roAircraft").textContent = `${na} aircraft · ${(br * 100).toFixed(0)}% degraded`;
     const c = el("roConf");
     c.textContent = rec.confidence;
     c.className = "conf " + rec.confidence;
@@ -1188,7 +1217,7 @@
     const showCarpet = state.quiet && mode !== "coverage";
     if (map.getLayer("hex-quiet"))
       map.setLayoutProperty("hex-quiet", "visibility", showCarpet ? "visible" : "none");
-    renderDay();
+    renderDay();   // also refreshes the readout in the new mode
   }
   function setQuiet(on) {
     state.quiet = on;

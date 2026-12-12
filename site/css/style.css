@@ -297,6 +297,10 @@ header.topbar {
 .conf.medium { color: var(--warn); }
 .conf.insufficient { color: var(--ink-faint); }
 .readout.empty .big { color: var(--ink-faint); }
+/* below the aircraft floor: no value, so no big confident numeral */
+.readout.low-sample { border-left-color: var(--line-2); }
+.readout.low-sample .big { color: var(--ink-faint); font-size: 16px; font-weight: 500;
+  line-height: 1.3; }
 
 /* pinned affected-aircraft list (click a degraded cell).
    The readout is already position:absolute (via .map-overlay), so it is the
