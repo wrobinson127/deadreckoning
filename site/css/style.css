@@ -735,7 +735,9 @@ html[data-theme="light"] { --ink-faint: #5a6673; }
 .drawer-interp { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); }
 
 /* timeline: taller trend with axes, labeled event pins */
-.trend-svg { height: 52px; }
+/* inset so the plot area (after its 34px y-tick gutter) starts where the
+   scrubber track starts: play button 36px + 14px gap = 50px */
+.trend-svg { height: 52px; margin-left: 16px; width: calc(100% - 16px); overflow: visible; }
 .tick.event { overflow: visible; }
 .pin-label { position: absolute; bottom: calc(100% + 6px); left: 50%;
   transform: translateX(-4px); white-space: nowrap; font-size: 11px; line-height: 1;
@@ -781,3 +783,6 @@ html[data-theme="light"] { --ink-faint: #5a6673; }
 .loader.has-static { place-items: start center; padding-top: 30px; }
 .drawer .spark-axis { padding-left: 32px; }   /* align with the sparkline's y-tick gutter */
 figure.chart .src { display: block; margin-top: 4px; font-size: 12px; color: var(--ink-faint); }
+/* doc pages: room between the back link and the title; tables sized to content */
+.doc > .backlink:first-child { display: inline-block; margin-bottom: 18px; }
+.doc .table-scroll table { width: auto; min-width: 0; }

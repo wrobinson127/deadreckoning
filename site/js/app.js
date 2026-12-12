@@ -986,7 +986,9 @@
     if (series.length < 2) return;
     // left gutter for the y ticks, bottom band for the year ticks
     const gl = 34, gb = 14;
-    const x = d3.scaleLinear().domain([0, series.length - 1]).range([gl, w - pad]);
+    // x matches the scrubber track below (the svg is inset by CSS so its plot
+    // area starts where the track does), so a day sits at the same x in both
+    const x = d3.scaleLinear().domain([0, series.length - 1]).range([gl, w]);
     const maxY = d3.max(series, (d) => d.strong) || 1;
     const y = d3.scaleLinear().domain([0, maxY]).range([h - gb, pad + 4]);
     const cs = getComputedStyle(document.documentElement);
@@ -1042,7 +1044,7 @@
       if (series.length < 2) return;
       const r = svg.getBoundingClientRect();
       const gl = 34;   // matches the y-tick gutter in drawTrend
-      const frac = Math.max(0, Math.min(1, (e.clientX - r.left - gl) / (r.width - gl - 2)));
+      const frac = Math.max(0, Math.min(1, (e.clientX - r.left - gl) / (r.width - gl)));
       if (state.playing) togglePlay();
       goTo(Math.round(frac * (series.length - 1)));
     });
