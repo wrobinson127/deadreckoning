@@ -935,24 +935,37 @@
     svg.selectAll("*").remove();
     const node = svg.node();
     const w = node.clientWidth || 320, h = 68, pad = 4;
+    // theme tokens, so the chart follows light and dark like the rest of the page
+    const cs = getComputedStyle(document.documentElement);
+    const tok = (n, d) => (cs.getPropertyValue(n) || d).trim();
+    const accent = tok("--phosphor", "#35e0d0"), faint = tok("--ink-faint", "#727f92"),
+          mono = tok("--mono", "monospace");
     const pts = series.filter((d) => d.mean_bad_ratio != null);
     if (pts.length < 2) {
       svg.append("text").attr("x", w / 2).attr("y", h / 2)
-        .attr("fill", "#727f92").attr("font-size", 11).attr("text-anchor", "middle")
-        .attr("font-family", "IBM Plex Mono").text("insufficient history");
+        .attr("fill", faint).attr("font-size", 11).attr("text-anchor", "middle")
+        .attr("font-family", mono).text("insufficient history");
       return;
     }
-    const x = d3.scaleLinear().domain([0, pts.length - 1]).range([pad, w - pad]);
-    const maxY = d3.max(pts, (d) => d.max_bad_ratio) || 1;
+    // y runs from 0 to the highest plotted value (the line is the daily mean;
+    // scaling to the daily max flattened it), with both ends labelled
+    const gl = 32;
+    const x = d3.scaleLinear().domain([0, pts.length - 1]).range([gl, w - pad]);
+    const maxY = d3.max(pts, (d) => d.mean_bad_ratio) || 1;
     const y = d3.scaleLinear().domain([0, maxY]).range([h - pad, pad]);
+    for (const v of [0, maxY]) {
+      svg.append("text").attr("x", gl - 5).attr("y", y(v)).attr("dy", "0.32em")
+        .attr("text-anchor", "end").attr("fill", faint).attr("font-size", 11)
+        .attr("font-family", mono).text(v === 0 ? "0" : Math.round(v * 100) + "%");
+    }
     const area = d3.area().x((d, i) => x(i)).y0(h - pad).y1((d) => y(d.mean_bad_ratio)).curve(d3.curveMonotoneX);
     const line = d3.line().x((d, i) => x(i)).y((d) => y(d.mean_bad_ratio)).curve(d3.curveMonotoneX);
-    svg.append("path").datum(pts).attr("d", area).attr("fill", "rgba(53,224,208,0.12)");
+    svg.append("path").datum(pts).attr("d", area).attr("fill", accent).attr("fill-opacity", 0.12);
     svg.append("path").datum(pts).attr("d", line).attr("fill", "none")
-      .attr("stroke", "#35e0d0").attr("stroke-width", 1.5);
+      .attr("stroke", accent).attr("stroke-width", 1.5);
     const last = pts.at(-1);
     svg.append("circle").attr("cx", x(pts.length - 1)).attr("cy", y(last.mean_bad_ratio))
-      .attr("r", 2.5).attr("fill", "#35e0d0");
+      .attr("r", 2.5).attr("fill", accent);
   }
 
   // ---------- global trend strip (the always-visible acceleration band) ----------
@@ -1266,7 +1279,7 @@
                   cap: "Share of aircraft reporting degraded GPS in each cell this day." },
       anomaly:  { title: "Anomaly vs baseline (σ)",    ramp: "anom", lo: "normal", hi: state.anomalyClip + "σ+",
                   cap: "Where interference is new or worsening versus each cell's own 28-day normal. Areas that match their long-run normal recede, even if chronically degraded." },
-      coverage: { title: "Aircraft per cell (log)",    ramp: "cov",  lo: "few",    hi: "dense",
+      coverage: { title: "Aircraft per cell (log)",    ramp: "cov",  lo: "5",      hi: "1,500+",
                   cap: "How heavily each area is watched, so you can tell blindness from calm." },
     })[mode] || {};
     el("legendTitle").textContent = L.title || "";
@@ -1274,6 +1287,9 @@
     el("legLo").textContent = L.lo || "";
     el("legHi").textContent = L.hi || "";
     el("legendCap").textContent = L.cap || "";
+    // the quiet carpet is not drawn in Coverage mode, so its key row goes too
+    const qRow = document.querySelector("#legend .swatch.quiet");
+    if (qRow) qRow.parentElement.hidden = mode === "coverage";
     // The quiet carpet is context for the signal views; in Coverage mode the
     // density ramp already shows "how heavily watched", so hide it to avoid tinting.
     // (Its checkbox only dims it; see setQuiet.)
