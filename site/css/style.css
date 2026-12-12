@@ -270,6 +270,8 @@ header.topbar {
 .swatch { width:16px; height:12px; border-radius:2px; border:1px solid var(--line-2); }
 .swatch.quiet { background-color:#3d726a; }
 .swatch.outlined { background:transparent; border:1px dashed #b39ddb; }
+/* bare ground: the map draws no cell where no aircraft was seen that day */
+.swatch.nocell { background:var(--bg); }
 .swatch.insufficient {
   background-color:#232a33;
   background-image: repeating-linear-gradient(45deg,
