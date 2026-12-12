@@ -50,7 +50,7 @@ html[data-theme="light"] {
 
 /* light-theme component overrides: the legend ramp previews + swatches + loader
    poster must match the light DATA ramps (see js/color.js light set). */
-html[data-theme="light"] .ramp.raw  { background: linear-gradient(90deg,#f5ead3,#f3c877,#ec8a2f,#d8531c,#a82814,#6e1108); }
+html[data-theme="light"] .ramp.raw  { background: linear-gradient(90deg,#ead9bc,#eeb85e,#e07d22,#c6401a,#961c0f,#5c0c06); }   /* = color.js light raw stops */
 html[data-theme="light"] .ramp.anom { background: linear-gradient(90deg,#efe6ee,#c99fca,#9c4a9c,#6a1f6b,#37103c); }
 html[data-theme="light"] .ramp.cov  { background: linear-gradient(90deg,#dbe6f0,#9fbdd8,#5f8fbe,#356199,#183a63); }
 html[data-theme="light"] .swatch.quiet { background-color:#3f9184; }
