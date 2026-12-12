@@ -486,6 +486,11 @@ header.topbar {
 .track .fill { position:absolute; top:0; left:0; height:100%; background:var(--phosphor-dim);
   border-radius:2px; }
 .ticks { position:absolute; top:0; left:0; right:0; height:100%; }
+/* event pins sit above the range input so hover and click reach them; the rest
+   of the tick layer lets pointer events through to the slider. */
+.ticks { z-index: 2; pointer-events: none; }
+.tick.event { pointer-events: auto; }
+input.slider { z-index: 1; }
 .tick { position:absolute; top:50%; width:2px; height:12px; transform:translate(-50%,-50%);
   background: var(--ink-faint); border-radius:1px; }
 .tick.nodata { background: repeating-linear-gradient(0deg,var(--ink-faint) 0 2px,transparent 2px 4px);
