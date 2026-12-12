@@ -120,6 +120,8 @@ jobs:
         run: |
           rm -rf public && mkdir -p public
           cp -r site/* public/
+          # the write-up is a draft with placeholder blocks: kept in the repo, not published until it is finished
+          rm -f public/writeup.html public/js/writeup.js
           cp -r data public/data
           cp -r content public/content
       - uses: actions/upload-pages-artifact@v5
