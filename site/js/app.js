@@ -1398,7 +1398,7 @@
       img.alt = `Degraded GPS share per cell on ${meta.day}, centred on the Baltic`;
       el("staticCap").innerHTML =
         `Latest day in the archive, ${escapeHtml(meta.day)}: share of aircraft reporting degraded GPS per cell. ` +
-        `A still picture with no basemap; hatched cells had too few aircraft to judge. ` +
+        `A still picture with no basemap; hatched cells had too few aircraft to judge, and bare ground had no aircraft seen. ` +
         `<a href="methodology.html">Methodology</a> · <a href="validation.html">Validation</a>`;
       el("staticDay").hidden = false;
       el("loader").classList.add("has-static");
