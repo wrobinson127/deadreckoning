@@ -1277,6 +1277,20 @@
     map.fitBounds([[minX, minY], [maxX, maxY]], { padding: 90, maxZoom: 6, duration: 700 });
   }
 
+  // On short maps (timeline open at 1024x768) the right column cannot stop
+  // above the zoom + attribution controls without losing the region list, so
+  // move the controls left of the column instead. Re-checked on resize and fold.
+  function placeControls() {
+    const rs = document.querySelector(".right-stack"),
+          cc = document.querySelector(".maplibregl-ctrl-bottom-right");
+    if (!rs || !cc) return;
+    el("map").classList.remove("ctrl-beside");
+    // the column's children can overflow its max-height, so measure them
+    const bottom = Math.max(...[...rs.children].map((c) => c.getBoundingClientRect().bottom));
+    const b = cc.getBoundingClientRect();
+    if (bottom > b.top + 8) el("map").classList.add("ctrl-beside");
+  }
+
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, (m) =>
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
@@ -1408,6 +1422,7 @@
         // the trend svg has zero width while the scrubber is folded, so redraw it
         // once the timeline is expanded and the strip has a measurable width.
         if (box.id === "scrubber" && !box.classList.contains("collapsed")) drawTrend();
+        requestAnimationFrame(placeControls);
       }));
     // The timeline starts folded for everyone — the map is the hero; the "timeline"
     // tab at bottom-center reveals the scrubber when the reader wants to move in time.
@@ -1430,9 +1445,11 @@
       else if (e.key === "Escape") closeRegion();
     });
 
+    window.addEventListener("resize", () => requestAnimationFrame(placeControls));
     setMode(state.mode);      // sync legend/buttons to the default view
     await goTo(n - 1);        // newest day
     el("loader").classList.add("hide");
+    placeControls();
     maybeShowIntro();
   }
 
