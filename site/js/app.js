@@ -245,7 +245,11 @@
       place_country_other: 3.2, place_country_minor: 2.6,
       place_other: 6, place_suburb: 7, place_village: 6, place_town: 4.5, place_city: 3,
     };
-    style.layers = (style.layers || []).filter((l) => !DROP.has(l.id));
+    // Roads, rail and airport lines draw through the cells as dark strokes; the
+    // instrument needs coastlines, borders and places, not transport.
+    const TRANSPORT = new Set(["transportation", "aeroway"]);
+    style.layers = (style.layers || []).filter((l) =>
+      !DROP.has(l.id) && !(l.type === "line" && TRANSPORT.has(l["source-layer"])));
     for (const l of style.layers) {
       // Regional (admin-1) boundary lines start hidden — toggled by "Regional
       // borders". Country borders stay on. The admin-1 layer id is per-theme.
@@ -270,9 +274,9 @@
       if (MIN_ZOOM[l.id] != null) l.minzoom = Math.max(l.minzoom || 0, MIN_ZOOM[l.id]);
       if (l.id.startsWith("place_country")) {        // muted, smaller country names
         l.paint = l.paint || {};
-        l.paint["text-color"] = "#6c7a86";
+        l.paint["text-color"] = "#aab4be";
         l.paint["text-halo-color"] = "#0a0c0f";
-        l.paint["text-halo-width"] = 1;
+        l.paint["text-halo-width"] = 2;
         l.layout["text-size"] = ["interpolate", ["linear"], ["zoom"], 2, 9, 5, 12];
       }
     }
@@ -303,7 +307,8 @@
     }
     if (!webglOK()) {
       fail(new Error("WebGL unavailable"),
-           "this browser can't display the map: WebGL is unavailable or disabled");
+           "This browser can't display the interactive map: WebGL is unavailable or disabled.");
+      showStatic();
       return;
     }
     if (typeof DecompressionStream === "undefined") {
@@ -345,7 +350,8 @@
     } catch (e) {
       // WebGL probed OK but context creation still failed (driver quirk, GPU
       // reset). Fail honestly instead of throwing into the void.
-      fail(e, "this browser couldn't initialise the map (WebGL failed to start)");
+      fail(e, "This browser couldn't start the interactive map: WebGL failed to start.");
+      showStatic();
       return;
     }
     // Localhost-only debug handle (no-op on the deployed origin) for scripted
@@ -882,7 +888,7 @@
     // measured trend sparkline, which is measurement. Point-of-use honesty.
     if (ctx.typical_causes || ctx.known_actors || ctx.interpretation_notes) {
       body.insertAdjacentHTML("beforeend",
-        `<p class="drawer-disclaimer">Analyst interpretation from public reporting, not measurement.</p>`);
+        `<div class="drawer-interp"><p class="drawer-disclaimer">Analyst interpretation from public reporting, not measurement.</p></div>`);
     }
     body.insertAdjacentHTML("beforeend",
       sec("Typical causes", ctx.typical_causes) +
@@ -963,14 +969,39 @@
     if (!node) return;
     svg.selectAll("*").remove();
     const series = state.trend || [];
-    const w = node.clientWidth || 600, h = node.clientHeight || 30, pad = 2;
+    const w = node.clientWidth || 600, h = node.clientHeight || 52, pad = 2;
     if (series.length < 2) return;
-    const x = d3.scaleLinear().domain([0, series.length - 1]).range([pad, w - pad]);
+    // left gutter for the y ticks, bottom band for the year ticks
+    const gl = 34, gb = 14;
+    const x = d3.scaleLinear().domain([0, series.length - 1]).range([gl, w - pad]);
     const maxY = d3.max(series, (d) => d.strong) || 1;
-    const y = d3.scaleLinear().domain([0, maxY]).range([h - pad, pad]);
+    const y = d3.scaleLinear().domain([0, maxY]).range([h - gb, pad + 4]);
     const cs = getComputedStyle(document.documentElement);
     const accent = (cs.getPropertyValue("--phosphor") || "#35e0d0").trim();
-    const area = d3.area().x((d, i) => x(i)).y0(h - pad)
+    const faint = (cs.getPropertyValue("--ink-faint") || "#727f92").trim();
+    const mono = (cs.getPropertyValue("--mono") || "monospace").trim();
+    // y axis: 0 and the archive peak, in cells per day (unit named in the strip head)
+    for (const v of [0, maxY]) {
+      svg.append("text").attr("x", gl - 6).attr("y", y(v)).attr("dy", "0.32em")
+        .attr("text-anchor", "end").attr("fill", faint).attr("font-size", 11)
+        .attr("font-family", mono).text(v.toLocaleString());
+    }
+    svg.append("line").attr("x1", gl).attr("x2", w - pad).attr("y1", y(0)).attr("y2", y(0))
+      .attr("stroke", faint).attr("stroke-opacity", 0.5);
+    // x axis: a tick and label at the first archived day of each year
+    let lastYear = null;
+    series.forEach((d, i) => {
+      const yr = d.date.slice(0, 4);
+      if (yr === lastYear) return;
+      lastYear = yr;
+      if (i === 0 && series.length > 1 && series[1].date.slice(0, 4) !== yr) return;
+      const xi = x(i);
+      svg.append("line").attr("x1", xi).attr("x2", xi).attr("y1", y(0)).attr("y2", y(0) + 4)
+        .attr("stroke", faint);
+      svg.append("text").attr("x", xi + 3).attr("y", h - 1).attr("fill", faint)
+        .attr("font-size", 11).attr("font-family", mono).text(yr);
+    });
+    const area = d3.area().x((d, i) => x(i)).y0(y(0))
       .y1((d) => y(d.strong)).curve(d3.curveMonotoneX);
     const line = d3.line().x((d, i) => x(i)).y((d) => y(d.strong)).curve(d3.curveMonotoneX);
     svg.append("path").datum(series).attr("d", area).attr("fill", accent).attr("fill-opacity", 0.13);
@@ -978,7 +1009,7 @@
       .attr("stroke", accent).attr("stroke-width", 1.3).attr("stroke-opacity", 0.85);
     const i = Math.max(0, Math.min(series.length - 1, state.idx));
     const mx = x(i);
-    svg.append("line").attr("x1", mx).attr("x2", mx).attr("y1", 0).attr("y2", h)
+    svg.append("line").attr("x1", mx).attr("x2", mx).attr("y1", 0).attr("y2", y(0))
       .attr("stroke", accent).attr("stroke-width", 1).attr("stroke-opacity", 0.9);
     svg.append("circle").attr("cx", mx).attr("cy", y(series[i].strong))
       .attr("r", 2.4).attr("fill", accent);
@@ -997,14 +1028,15 @@
       const series = state.trend || [];
       if (series.length < 2) return;
       const r = svg.getBoundingClientRect();
-      const frac = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      const gl = 34;   // matches the y-tick gutter in drawTrend
+      const frac = Math.max(0, Math.min(1, (e.clientX - r.left - gl) / (r.width - gl - 2)));
       if (state.playing) togglePlay();
       goTo(Math.round(frac * (series.length - 1)));
     });
     let rAF = 0;
     window.addEventListener("resize", () => {
       cancelAnimationFrame(rAF);
-      rAF = requestAnimationFrame(drawTrend);
+      rAF = requestAnimationFrame(() => { drawTrend(); declutterPinLabels(); });
     });
   }
 
@@ -1040,8 +1072,30 @@
       pin.addEventListener("mouseenter", (ev) => showEventCard(e, ev.target));
       pin.addEventListener("mouseleave", hideEventCard);
       pin.addEventListener("click", () => { if (e.region_id) openRegion(e.region_id); });
+      const name = (state.regions[e.region_id] || {}).display_name;
+      if (name) {
+        const lab = document.createElement("span");
+        lab.className = "pin-label";
+        lab.textContent = name;
+        pin.appendChild(lab);
+      }
       ticks.appendChild(pin);
     }
+    declutterPinLabels();
+  }
+  // Hide pin labels that would overlap the one to their left (hover still shows
+  // the full event card). Re-run on resize, since spacing depends on width.
+  function declutterPinLabels() {
+    let right = -Infinity;
+    const labs = [...document.querySelectorAll("#ticks .pin-label")];
+    labs.forEach((l) => l.classList.remove("hidden"));
+    labs.map((l) => ({ l, r: l.getBoundingClientRect() }))
+      .sort((a, b) => a.r.left - b.r.left)
+      .forEach(({ l, r }) => {
+        if (r.width === 0) return;
+        if (r.left < right + 8) l.classList.add("hidden");
+        else right = r.right;
+      });
   }
 
   function showEventCard(e, target) {
@@ -1265,6 +1319,11 @@
       });
       box.appendChild(chip);
     }
+    const fade = () => box.classList.toggle("more-below",
+      box.scrollTop + box.clientHeight < box.scrollHeight - 2);
+    box.addEventListener("scroll", fade);
+    window.addEventListener("resize", fade);
+    requestAnimationFrame(fade);
   }
   function flyToRegion(rid) {
     const f = state.regionsGeo.features.find((x) => x.properties.id === rid);
@@ -1275,7 +1334,10 @@
       minX = Math.min(minX, x); maxX = Math.max(maxX, x);
       minY = Math.min(minY, y); maxY = Math.max(maxY, y);
     }
-    map.fitBounds([[minX, minY], [maxX, maxY]], { padding: 90, maxZoom: 6, duration: 700 });
+    // keep the region clear of the drawer that opens on the right
+    const dw = window.innerWidth > 760 ? (el("drawer").offsetWidth || 360) : 0;
+    map.fitBounds([[minX, minY], [maxX, maxY]],
+      { padding: { top: 90, bottom: 90, left: 90, right: 90 + dw }, maxZoom: 6, duration: 700 });
   }
 
   // On short maps (timeline open at 1024x768) the right column cannot stop
@@ -1307,11 +1369,30 @@
     if (m) m.textContent = msg || "signal lost: see console";
   }
 
+  // No-WebGL fallback: the nightly job renders the latest day as a still picture
+  // (scripts/render_static_day.py) with a sidecar naming its day. Shown only if
+  // both load; otherwise the loader's message stands alone.
+  async function showStatic() {
+    try {
+      const meta = await getJSON("assets/static-day.json");
+      const img = el("staticImg");
+      await new Promise((ok, bad) => { img.onload = ok; img.onerror = bad; img.src = "assets/static-day.png"; });
+      img.alt = `Degraded GPS share per cell on ${meta.day}, centred on the Baltic`;
+      el("staticCap").innerHTML =
+        `Latest day in the archive, ${escapeHtml(meta.day)}: share of aircraft reporting degraded GPS per cell. ` +
+        `A still picture with no basemap; hatched cells had too few aircraft to judge. ` +
+        `<a href="methodology.html">Methodology</a> · <a href="validation.html">Validation</a>`;
+      el("staticDay").hidden = false;
+      el("loader").classList.add("has-static");
+    } catch (e) { /* no picture: the message alone is still accurate */ }
+  }
+
   // ---------- intro / orientation ----------
-  const INTRO_KEY = "dr_intro_v1";
-  function showIntro() { el("intro").hidden = false; }
+  const INTRO_KEY = "dr_front_v1";
+  function showIntro() { el("intro").hidden = false; el("map").classList.add("fd-open"); }
   function hideIntro() {
     el("intro").hidden = true;
+    el("map").classList.remove("fd-open");
     try { localStorage.setItem(INTRO_KEY, "1"); } catch (e) {}
   }
   function maybeShowIntro() {
@@ -1392,9 +1473,6 @@
     el("dpNext").addEventListener("click", () => shiftMonth(1));
     el("drClose").addEventListener("click", closeRegion);
     el("introGo").addEventListener("click", hideIntro);
-    el("introClose").addEventListener("click", hideIntro);
-    // backdrop click (the scrim itself, not the card) also dismisses
-    el("intro").addEventListener("click", (e) => { if (e.target === el("intro")) hideIntro(); });
     el("helpBtn").addEventListener("click", showIntro);
     // Mobile nav: the hamburger toggles the links dropdown; tapping a link or
     // outside closes it. (Hidden on desktop, where the links flow inline.)
@@ -1422,12 +1500,14 @@
         box.classList.toggle("collapsed");
         // the trend svg has zero width while the scrubber is folded, so redraw it
         // once the timeline is expanded and the strip has a measurable width.
-        if (box.id === "scrubber" && !box.classList.contains("collapsed")) drawTrend();
+        if (box.id === "scrubber" && !box.classList.contains("collapsed")) {
+          drawTrend(); declutterPinLabels();
+        }
         requestAnimationFrame(placeControls);
       }));
-    // The timeline starts folded for everyone — the map is the hero; the "timeline"
-    // tab at bottom-center reveals the scrubber when the reader wants to move in time.
-    el("scrubber").classList.add("collapsed");
+    // The timeline starts open where the window is tall enough (800px+) to keep
+    // the map the hero; on shorter windows it starts folded to its tab.
+    if (window.innerHeight < 800) el("scrubber").classList.add("collapsed");
     // On phones, start the layer + legend + watch-regions + readout panels folded
     // so they never cover the map (each stays reachable via its tab — the mobile
     // contract). The readout pops open automatically when a cell is tapped.

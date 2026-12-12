@@ -63,17 +63,6 @@ html[data-theme="light"] .swatch.insufficient {
    (the dark-theme invert made them near-invisible on the white control). */
 html[data-theme="light"] .maplibregl-ctrl-icon,
 html[data-theme="light"] .maplibregl-ctrl-attrib-button { filter: none !important; }
-/* first-run orientation key must match the LIGHT map (R1): light swatches +
-   a dark hatch (the white hatch was invisible on the white intro card). */
-html[data-theme="light"] .intro-how .k-quiet { background:#3f9184; }
-html[data-theme="light"] .intro-how .k-degraded { background:#a82814; }
-html[data-theme="light"] .intro-how .k-outlined { background:#6d4fb0; }
-html[data-theme="light"] .intro-how .k-coverage { background:#356199; }
-html[data-theme="light"] .intro-how .k.hatch {
-  background-color:#dfe4ea;
-  background-image:repeating-linear-gradient(45deg,rgba(40,52,68,.5) 0 1px,transparent 1px 4px);
-}
-
 * { box-sizing: border-box; }
 
 html, body {
@@ -590,57 +579,6 @@ input.slider::-moz-range-thumb { width:14px; height:14px; border-radius:50%;
 }
 .zone-card .zc-region:hover { text-decoration:underline; }
 
-/* ================= intro / orientation ================= */
-.intro-scrim { position:absolute; inset:0; z-index:18; display:flex;
-  align-items:center; justify-content:center; padding:20px;
-  background:radial-gradient(120% 90% at 50% 30%,
-    rgba(10,12,15,.72), rgba(10,12,15,.93)); backdrop-filter:blur(3px);
-  animation:fade .35s ease; }
-.intro-scrim[hidden] { display:none; }
-/* always-visible corner dismiss (a secondary escape hatch to the pinned action row) */
-.intro-close { position:absolute; top:14px; right:16px; z-index:2;
-  width:30px; height:30px; border-radius:50%; border:1px solid var(--line-2);
-  background:color-mix(in srgb, var(--bg-panel) 90%, transparent); color:var(--ink);
-  font-size:18px; line-height:1; cursor:pointer; display:grid; place-items:center; }
-.intro-close:hover { color:var(--phosphor); border-color:var(--phosphor); }
-/* Launch-day P1 fix: cap the card to the viewport and let it scroll INTERNALLY,
-   so the pinned action row (below) can never be pushed off-screen on short
-   viewports. dvh handles mobile browser chrome; 100% bounds it to the scrim. */
-.intro-card { max-width:560px; width:100%; max-height:100%;
-  display:flex; flex-direction:column; overflow-y:auto; overscroll-behavior:contain;
-  background:var(--bg-panel); border:1px solid var(--line-2); border-radius:8px;
-  padding:26px 28px 0; box-shadow:0 24px 80px rgba(0,0,0,.6); }
-.intro-kicker { font-family:var(--mono); font-size:10px; letter-spacing:.2em;
-  text-transform:uppercase; color:var(--phosphor); margin-bottom:12px; }
-.intro-card h2 { margin:0 0 10px; font-size:24px; font-weight:600; letter-spacing:.01em; }
-.intro-card p { margin:0 0 16px; color:var(--ink-dim); line-height:1.6; font-size:14.5px; }
-.intro-card em { color:var(--ink); font-style:normal; }
-.intro-how { display:flex; flex-direction:column; gap:7px; margin:0 0 18px;
-  font-family:var(--mono); font-size:12px; color:var(--ink-dim); }
-.intro-how .k { display:inline-block; width:15px; height:11px; border-radius:2px;
-  vertical-align:middle; margin-right:9px; border:1px solid var(--line-2); }
-.intro-how .k.hatch { background-color:#232a33;
-  background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.22) 0 1px,transparent 1px 4px); }
-/* orientation-key swatches — theme-aware so the briefing matches the live map
-   (dark defaults here; light overrides in the light block). */
-.intro-how .k-quiet { background:#245f58; }
-.intro-how .k-degraded { background:#e0673a; }
-.intro-how .k-outlined { background:#b39ddb; }
-.intro-how .k-coverage { background:#3a6690; }
-.intro-guide { border-top:1px solid var(--line); padding-top:15px; margin-bottom:20px; }
-.intro-guide-title { font-family:var(--mono); font-size:11px; letter-spacing:.06em;
-  color:var(--ink); margin-bottom:9px; }
-.intro-guide ul { margin:0; padding-left:16px; }
-.intro-guide li { color:var(--ink-dim); line-height:1.55; font-size:13px; margin-bottom:6px; }
-.intro-guide b { color:var(--ink); font-weight:600; }
-.intro-actions { position:sticky; bottom:0; display:flex; align-items:center; gap:18px;
-  margin:0 -28px 0; padding:14px 28px 18px; background:var(--bg-panel);
-  border-top:1px solid var(--line); }
-.intro-go { background:var(--phosphor-dim); color:#eafffb; border:1px solid var(--phosphor);
-  border-radius:4px; padding:9px 18px; font-family:var(--mono); font-size:13px;
-  letter-spacing:.04em; cursor:pointer; transition:background .15s; }
-.intro-go:hover { background:var(--phosphor); color:#04110f; }
-.intro-actions a { font-family:var(--mono); font-size:12px; color:var(--ink-dim); }
 /* "what is this?" lives in the top bar next to the nav (was a floating overlay
    button that collided with the bottom-left readout). */
 .nav-help { margin-left:16px; width:22px; height:22px; padding:0; line-height:1;
@@ -648,9 +586,6 @@ input.slider::-moz-range-thumb { width:14px; height:14px; border-radius:50%;
   color:var(--ink-dim); font-family:var(--mono); font-size:12px; cursor:pointer;
   vertical-align:middle; transition:color .15s, border-color .15s; }
 .nav-help:hover { color:var(--phosphor); border-color:var(--phosphor); }
-@keyframes fade { from { opacity:0 } to { opacity:1 } }
-@media (max-width:760px){ .intro-card{padding:20px 20px 0} .intro-card h2{font-size:20px}
-  .intro-actions{margin:0 -20px 0; padding:14px 20px 18px} }
 
 /* ================= loading / states ================= */
 /* Full-viewport solid loading screen: fixed (not absolute) so it covers the whole
@@ -749,3 +684,98 @@ footer.site-footer .footer-note { flex-basis:100%; color:var(--ink-faint);
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* ================= design upgrades (2026-12) ================= */
+/* One type system: IBM Plex Sans for headings, labels, buttons, names and prose;
+   IBM Plex Mono only for data values (dates, counts, callsigns, table figures).
+   The wordmark (.brand) is the one styled form of the name. */
+.panel h3, .section-label, .collapse-btn, .seg button, .chip, .trend-label,
+.drawer .rid, .drawer-disclaimer, .drawer .draft-tag, .events-list .e-type,
+.ro-flights .fl-head, .ro-flights .fl-empty, .needs-source, .backlink, .nav-help,
+.loader .msg, .toast, .date-picker .dp-title, .doc h1, .doc h2, .doc th {
+  font-family: var(--sans);
+}
+.panel h3 { font-size: 11px; letter-spacing: 0.08em; }
+.section-label { font-size: 11px; letter-spacing: 0.08em; }
+.collapse-btn { letter-spacing: 0.02em; }
+.seg button { letter-spacing: 0; font-size: 12px; }
+.chip { font-size: 12px; }
+.trend-label { letter-spacing: 0.06em; }
+.doc h1 { font-size: 34px; line-height: 1.2; letter-spacing: 0; }
+.doc h2 { font-size: 19px; text-transform: none; letter-spacing: 0; color: var(--ink);
+  line-height: 1.35; }
+.doc th { letter-spacing: 0.04em; }
+.backlink { letter-spacing: 0; font-size: 13px; }
+.loader .msg { letter-spacing: 0.04em; }
+.loader.failed .msg { text-transform: none; letter-spacing: 0; font-size: 14px;
+  max-width: 34em; line-height: 1.5; color: var(--ink); }
+
+/* F11: an 11px floor for labels, 12px for anything read as a sentence */
+.ramp-labels, .trend-head, .spark-axis, .dp-dow, .dp-foot, .drawer .rid,
+.events-list .e-type, .event-card .e-tag, .ro-flights .fl-head,
+.readout .conf { font-size: 11px; }
+.legend-cap, .drawer-disclaimer, .event-card .e-note { font-size: 12px; }
+.maplibregl-ctrl-attrib { font-size: 11px !important; }
+
+/* F9: panels more opaque over bright cells; light-theme faint ink darker */
+.panel { background: color-mix(in srgb, var(--bg-panel) 96%, transparent); }
+html[data-theme="light"] { --ink-faint: #5a6673; }
+
+/* F12: the collapse tab gets its own row, so headings no longer wrap a word per line */
+.panel.collapsible:not(.readout) { padding-top: 30px; }
+.collapsible > h3 { padding-right: 0; }
+
+/* F13: fade the region list's bottom edge while more rows sit below it */
+.region-list.more-below {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+          mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+}
+
+/* F16: the interpretation note starts its own block, apart from the measured chart */
+.drawer-interp { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); }
+
+/* timeline: taller trend with axes, labeled event pins */
+.trend-svg { height: 52px; }
+.tick.event { overflow: visible; }
+.pin-label { position: absolute; bottom: calc(100% + 6px); left: 50%;
+  transform: translateX(-4px); white-space: nowrap; font-size: 11px; line-height: 1;
+  color: var(--ink-dim); pointer-events: none; }
+.pin-label.hidden { visibility: hidden; }
+.tick.event:hover .pin-label { visibility: visible; color: var(--phosphor); }
+.track-wrap { margin-top: 14px; }
+
+/* front door: a block over the left of the live map (the map stays the hero) */
+.front-door { position: absolute; z-index: 8; top: 14px; left: 14px; bottom: 14px;
+  width: min(440px, calc(100% - 28px)); overflow-y: auto;
+  display: flex; flex-direction: column; justify-content: center; gap: 18px;
+  padding: 28px 30px; background: color-mix(in srgb, var(--bg-panel) 94%, transparent);
+  backdrop-filter: blur(8px); border: 1px solid var(--line-2); border-radius: var(--radius-2); }
+.front-door[hidden] { display: none; }
+.front-door h1 { margin: 0; font-size: 30px; line-height: 1.2; font-weight: 600; }
+.front-door .fd-line { margin: 0; color: var(--ink-dim); font-size: 15px; line-height: 1.6; }
+.fd-stat { border-top: 1px solid var(--line); padding-top: 18px; }
+.fd-num { font-family: var(--mono); font-size: 52px; font-weight: 600; line-height: 1;
+  color: var(--phosphor); font-variant-numeric: tabular-nums; }
+.fd-claim { margin: 8px 0 4px; font-size: 15px; line-height: 1.45; color: var(--ink); }
+.fd-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-dim); }
+.fd-actions { display: flex; align-items: center; gap: 20px; }
+.fd-go { background: var(--phosphor-dim); color: #eafffb; border: 1px solid var(--phosphor);
+  border-radius: var(--radius); padding: 10px 18px; font-family: var(--sans); font-size: 14px;
+  font-weight: 500; cursor: pointer; transition: background .15s; }
+.fd-go:hover { background: var(--phosphor); color: #04110f; }
+.fd-actions a { font-size: 14px; }
+/* panels under the front door step aside while it is open */
+#map.fd-open .controls, #map.fd-open .readout { visibility: hidden; }
+@media (max-width: 760px) {
+  .front-door { top: 8px; left: 8px; bottom: 8px; width: calc(100% - 16px); padding: 22px; }
+  .front-door h1 { font-size: 24px; }
+  .fd-num { font-size: 42px; }
+}
+
+/* no-WebGL: the nightly still picture of the latest day, under the message */
+.static-day { position: fixed; z-index: 51; left: 50%; top: 96px; transform: translateX(-50%);
+  margin: 0; width: min(1100px, 92vw); }
+.static-day img { display: block; width: 100%; height: auto;
+  border: 1px solid var(--line-2); border-radius: var(--radius); }
+.static-day figcaption { margin-top: 10px; font-size: 13px; line-height: 1.5; color: var(--ink-dim); }
+.loader.has-static { place-items: start center; padding-top: 30px; }

@@ -5,18 +5,18 @@
 <script>/* set theme before paint (no flash). Dark is the default; a stored choice wins. */
 (function(){try{var t=localStorage.getItem('dr_theme');if(t!=='light'&&t!=='dark')t='dark';document.documentElement.setAttribute('data-theme',t);}catch(e){document.documentElement.setAttribute('data-theme','dark');}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-<title>DEAD RECKONING: a GPS interference archive</title>
+<title>DeadReckoning: a GPS interference archive</title>
 <meta name="description" content="A longitudinal archive of GPS/GNSS interference, indicated by degraded aircraft navigation integrity (ADS-B NIC). Scrub multi-day history, per-hex baselines, named watch regions." />
 
 <!-- Open Graph / Twitter -->
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://deadreckoning.walker-robinson.com/" />
-<meta property="og:title" content="DEAD RECKONING: a GPS interference archive" />
+<meta property="og:title" content="DeadReckoning: a GPS interference archive" />
 <meta property="og:description" content="Where satellite navigation degrades, remembered over time. Built from open ADS-B data." />
 <!-- og:image MUST be an absolute URL — LinkedIn/Twitter scrapers do not resolve relative paths -->
 <meta property="og:image" content="https://deadreckoning.walker-robinson.com/assets/og-image.jpg" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="DEAD RECKONING: a GPS interference archive" />
+<meta name="twitter:title" content="DeadReckoning: a GPS interference archive" />
 <meta name="twitter:description" content="Where satellite navigation degrades, remembered over time." />
 <meta name="twitter:image" content="https://deadreckoning.walker-robinson.com/assets/og-image.jpg" />
 
@@ -77,7 +77,6 @@
           <button data-mode="anomaly" aria-pressed="false">Anomaly</button>
           <button data-mode="coverage" aria-pressed="false">Coverage</button>
         </div>
-        <p class="seg-hint">Coverage shows how heavily each area is watched.</p>
         <label class="check"><input type="checkbox" id="quietToggle" checked />
           Quiet coverage</label>
         <label class="check"><input type="checkbox" id="hatchToggle" />
@@ -141,47 +140,30 @@
       <div class="body" id="drBody"></div>
     </aside>
 
-    <!-- first-run orientation -->
-    <div class="intro-scrim" id="intro" hidden>
-      <button class="intro-close" id="introClose" aria-label="close orientation" title="close">×</button>
-      <div class="intro-card">
-        <div class="intro-kicker">DEAD·RECKONING: a GPS interference archive</div>
-        <h2>A memory of where GPS goes dark.</h2>
-        <p>Aircraft broadcast how much they trust their own GPS. Where <em>many
-        aircraft at once</em> report degraded satellite navigation, something on
-        the ground is interfering with it. This map remembers that, day by day.</p>
-        <div class="intro-how">
-          <div><span class="k k-quiet"></span> <b>Quiet</b>:
-            faint teal is <em>watched airspace</em>: aircraft seen, GPS healthy.</div>
-          <div><span class="k k-degraded"></span> <b>Degraded</b>:
-            brighter cells = many aircraft reporting degraded GPS (the signal).</div>
-          <div><span class="k hatch"></span> <b>Hatched</b>: too few aircraft to
-            judge (not the same as "clear").</div>
-          <div><span class="k k-outlined"></span> <b>Outlined</b>:
-            airspace closed or reduced-coverage: the instrument is blind here, and
-            that blindness is itself information.</div>
-          <div><span class="k k-coverage"></span> <b>Coverage</b>
-            view (top-left): how <em>heavily</em> each area is watched, so you can
-            tell confidence from blindness.</div>
-          <div><span class="k" style="background:var(--phosphor)"></span> Scrub the
-            timeline below to move through days.</div>
-        </div>
-        <div class="intro-guide">
-          <div class="intro-guide-title">Read it like an analyst. Three places, one sensor:</div>
-          <ul>
-            <li><b>Kaliningrad &amp; the Baltic</b>: chronic interference beside conflict.</li>
-            <li><b>Central US</b>: a quiet control; this is what "clear" looks like.</li>
-            <li><b>US Southwest (White Sands)</b>: an <em>identical</em> signal, but
-              benign: scheduled, published GPS-test exercises. Same reading,
-              opposite meaning, which is why context, not color, is the analysis.</li>
-          </ul>
-        </div>
-        <div class="intro-actions">
-          <button class="intro-go" id="introGo">Explore the map →</button>
-          <a href="methodology.html">How it works</a>
-        </div>
+    <!-- front door: shown on first visit, reopened by the ? button. The
+         validation sentences are quoted from validation.html (a test keeps them
+         in step). -->
+    <section class="front-door" id="intro" hidden aria-labelledby="fdTitle">
+      <h1 id="fdTitle">Airliners map GPS interference every day. This archive keeps the record.</h1>
+      <p class="fd-line">Aircraft broadcast how much they trust their own GPS. Where many
+      aircraft at once report degraded satellite navigation, something on the
+      ground is interfering with it. This map remembers that, day by day.</p>
+      <div class="fd-stat">
+        <div class="fd-num">94%</div>
+        <p class="fd-claim" data-quote="validation-h2">The archive finds a median 94% of EASA's top 20 that it can score</p>
+        <p class="fd-note" data-quote="validation-pass">The pass mark was 70%, written down and committed before the comparison ran.</p>
       </div>
-    </div>
+      <div class="fd-actions">
+        <button class="fd-go" id="introGo">Explore the map</button>
+        <a href="validation.html">How it was checked</a>
+      </div>
+    </section>
+
+    <!-- shown in place of the map when the browser cannot run WebGL -->
+    <figure class="static-day" id="staticDay" hidden>
+      <img id="staticImg" alt="" />
+      <figcaption id="staticCap"></figcaption>
+    </figure>
 
     <div class="loader" id="loader">
       <div class="core">
