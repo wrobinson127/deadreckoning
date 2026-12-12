@@ -261,7 +261,7 @@ header.topbar {
   border: 1px solid var(--line); box-shadow: inset 0 1px 2px rgba(0,0,0,0.30); }
 .legend-cap { font-size: 11px; line-height: 1.42; color: var(--ink-dim); margin: 3px 0 1px; }
 .ramp.anom { background: linear-gradient(90deg,#000004,#3b0f70,#8c2981,#de4968,#fe9f6d,#fcfdbf); }
-.ramp.raw  { background: linear-gradient(90deg,#150c0a,#4a1710,#8f2214,#cc3d18,#ef6f1c,#f9a838,#fbd66b,#fdf1b8); }
+.ramp.raw  { background: linear-gradient(90deg,#8e4e3c,#b0401e,#cc3d18,#ef6f1c,#f9a838,#fbd66b,#fdf1b8); }
 .ramp.cov  { background: linear-gradient(90deg,#111c28,#25415c,#3a6690,#6098c0,#a6cbe4); }
 .ramp-labels { display: flex; justify-content: space-between;
   font-family: var(--mono); font-size: 10px; color: var(--ink-faint); }
