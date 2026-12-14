@@ -124,6 +124,10 @@ jobs:
           rm -f public/writeup.html public/js/writeup.js
           cp -r data public/data
           cp -r content public/content
+          # still picture of the latest day for visitors without WebGL; a failure
+          # here only drops the picture (the page then shows its message alone)
+          PYTHONPATH=. python scripts/render_static_day.py --out public/assets/static-day.png \
+            || echo "::warning::static day picture not rendered"
       - uses: actions/upload-pages-artifact@v5
         with:
           path: public

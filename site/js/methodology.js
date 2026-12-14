@@ -75,7 +75,7 @@
     fill(el, P.plot({
       width: w, height: 380, marginLeft: mL, marginRight: mR, marginTop: mT, marginBottom: mB, style: chartStyle(pal),
       x: { type: "log", grid: true, label: "coverage (aircraft/day, log)" },
-      y: { grid: true, domain: [0, yd], label: "mean interference" },
+      y: { grid: true, domain: [0, yd], label: "mean degraded ratio" },
       marks: [
         P.dot(rows, { x: "x", y: "y", fill: pal.WARM, r: 6, stroke: pal.PANEL,
           title: function (d) { return d.name + "\n" + Math.round(d.x).toLocaleString() + " aircraft/day\nmean interference " + d.y; }, tip: true })
