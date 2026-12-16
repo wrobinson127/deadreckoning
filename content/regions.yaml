@@ -319,17 +319,16 @@ regions:
         the White Sands "WSMRNM GPS" advisory series (per FAA/FAASafety flight
         advisory PDF and AOPA reporting).
       interpretation_notes: >-
-        THIS REGION IS DELIBERATE AND IS THE ARCHIVE'S CONTROL CASE. The raw
-        signal — a drop in Navigation Integrity Category over a defined area —
-        is IDENTICAL to what appears in Kaliningrad or the Black Sea. The
-        difference is entirely in context: here it is announced, geographically
-        fenced, time-boxed, and NOTAM'd. Whenever this archive surfaces a
+        This region is included to show why context matters. Navigation Integrity
+        Category records a loss of integrity, NOT its cause or intent, so a
+        reading alone cannot separate a scheduled test from hostile jamming.
+        Tests here are announced, geographically fenced, time-boxed, and
+        NOTAM'd. Whenever this archive surfaces a
         degradation cluster over the US Southwest, the correct first move is to
         check for a published GPS NOTAM / flight advisory before treating it as
-        anomalous. This region exists to remind the analyst that
-        NIC-degradation alone indicates interference, NOT hostility — benign
-        test-range activity and adversarial jamming look the same to the sensor
-        and are separated only by interpretation.
+        anomalous. The three announced White Sands test windows checked so far,
+        all in May 2026, did not stand out from ordinary days in the archive's
+        daily totals, which dilute a test that lasts a few hours.
       sources:
         - title: "FAA / FAASafety — Federal Aviation Administration Flight Advisory: GPS Interference Testing (WSMRNM 26-13)"
           url: "https://www.faasafety.gov/files/notices/2026/May/WSMRNM_26-13_GPS_Flight_Advisory.pdf"

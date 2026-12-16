@@ -101,11 +101,11 @@
 
       <h2>Why memory matters</h2>
 
-      <p>A few <a href="https://gpsjam.org/" target="_blank" rel="noopener">tools</a> already show current GPS interference. They answer a useful question: where is GPS being interfered with right now? DeadReckoning was built to go beyond that, and answer a harder one: how does today compare to what this place is normally like?</p>
+      <p>Other tools already map GPS interference, and <a href="https://gpsjam.org/" target="_blank" rel="noopener">GPSJam</a>'s daily maps go back to 14 February 2022. DeadReckoning was built around one question: how does today compare to what this place is normally like?</p>
 
       <p>That comparison is the point of keeping an archive. For every cell on the map, DeadReckoning learns a baseline from its own recent history. On the anomaly layer, each new day is measured against that baseline, so a region that is always a little degraded reads as calm against its own normal, while a sudden jump in a place that is usually clean stands out sharply, even when the raw numbers are modest. Interference means something different depending on where it happens, and only a record over time separates a place that is chronically noisy from one that just changed.</p>
 
-      <p>A record over time also prevents a basic error of reading. Consider two cells showing the same heavy interference. Over a military test range in the American Southwest, it is almost certainly a scheduled exercise, published in advance and routine. Over a contested border, it is something else. The reading is identical; the meaning is not. The map keeps them straight by attaching the context that is publicly known to each region and its events, so the same signal is never presented as the same story.</p>
+      <p>A record with context also prevents a basic error of reading. Heavy interference over a military test range in the American Southwest could be a scheduled exercise, published in advance. Over a contested border, it could be something else. The map attaches the context that is publicly known to each region and its events, so you can check it before deciding what a reading means.</p>
 
       <figure class="chart">
         <div class="table-scroll"><table class="glance" id="glanceTable"></table></div>
@@ -246,11 +246,10 @@
       regulatory / conflict causes only. A dark ocean is a coverage fact, not a
       closed zone.</p>
 
-      <h3>A worked example: same signal, three meanings</h3>
+      <h3>A worked example: one sensor, three places</h3>
       <p>The instrument's core lesson is that <em>the reading is not the analysis</em>.
-      On any given day, three places can look similar on the map and mean entirely
-      different things, which is why context lives in the region profiles, not the
-      color scale.</p>
+      NIC records a loss of integrity, not its cause or intent, which is why
+      context lives in the region profiles, not the color scale.</p>
       <ul>
         <li><strong>Kaliningrad &amp; the Baltic</strong>: a chronic, wide-area
         degradation beside an active conflict; European reporting attributes it to
@@ -259,11 +258,12 @@
         <li><strong>Central US</strong>: a quiet control. This is what "clear" looks
         like on the same sensor, and it's why a lit-up region elsewhere is
         meaningful rather than an artifact of the method.</li>
-        <li><strong>US Southwest (White Sands / NTTR)</strong>: an <em>identical</em>
-        NIC-degradation signal to a hostile jamming zone, but <strong>benign</strong>:
-        scheduled, publicly NOTAM'd GPS-test exercises. The sensor cannot tell the two
-        apart; only the context can. This region is included deliberately as the
-        interpretive control.</li>
+        <li><strong>US Southwest (White Sands / NTTR)</strong>: test ranges
+        with scheduled, publicly NOTAM'd GPS-test exercises, so the first step with a
+        degraded reading here is to look for a published notice. The three announced
+        White Sands test windows we checked, all in May 2026, did not stand out from
+        ordinary days in this archive. That does not mean they had no effect, because
+        a daily total dilutes a test that lasts a few hours.</li>
       </ul>
       <div class="callout">
         This is the whole thesis in one comparison: an instrument shows you
@@ -290,8 +290,8 @@
       Mediterranean) are the same regions independently mapped as chronic
       GNSS-interference zones by live trackers such as
       <a href="https://gpsjam.org" target="_blank" rel="noopener">GPSJam</a> and
-      Flightradar24. Those tools show <em>current</em> conditions; you can compare
-      any date directly on GPSJam. A <strong>dated side-by-side cross-check for
+      Flightradar24. GPSJam lets you pick a past date, so you can compare most
+      days directly. A <strong>dated side-by-side cross-check for
       2026-07-13</strong> found agreement on every major hot zone: Baltic/Kaliningrad,
       the Black Sea western rim through Istanbul and eastern Turkey, Moscow-area
       spots, and the eastern Mediterranean. That held despite the two projects drawing on
