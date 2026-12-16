@@ -10,12 +10,12 @@ ADS-B data. Aircraft broadcast a Navigation Integrity Category (**NIC**) alongsi
 each position. When many aircraft in one area simultaneously report degraded
 integrity, that indicates GNSS interference in that airspace.
 
-Live tools already show *current* conditions (GPSJam, Flightradar24's jamming
-map, SkAI's spoofing tracker). **None has memory.** This project is the memory:
-a scrubbable archive (seeded with a rolling recent window and built to grow
-toward multi-year) with per-hex baselines, anomaly scoring, named watch regions
-with analyst context, and curated event annotations. (Archive depth today is
-whatever has been backfilled; see `data/manifest.json`.)
+Several tools already map GPS interference (GPSJam, Flightradar24's jamming
+map, SkAI's spoofing tracker), and GPSJam's daily maps go back to 14 February
+2022. This project is a scrubbable archive (seeded with a rolling recent window
+and built to grow toward multi-year) with per-hex baselines, anomaly scoring,
+named watch regions with analyst context, and curated event annotations.
+(Archive depth today is whatever has been backfilled; see `data/manifest.json`.)
 
 **This is an instrument, not an accusation.** It shows *where navigation
 integrity degrades*, with honest uncertainty. It does not assert "jamming by X":
@@ -59,7 +59,7 @@ content/ (regions.yaml, events.yaml, geojson) ─┘
 - `content/`: named regions + curated events (sourced analyst layer).
 - `site/`: buildless static frontend (MapLibre GL JS, h3-js, D3).
 - `.github/workflows/`: `ci.yml` (tests) and `nightly.yml` (fetch→process→
-  deploy; **dormant until the repo is made public + Pages enabled**).
+  deploy; scheduled nightly).
 
 ## Run it
 ```bash
