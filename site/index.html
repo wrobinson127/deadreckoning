@@ -35,11 +35,25 @@
 <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-<div id="app">
+<div id="app" class="map-page">
   <header class="topbar">
     <span class="brand">DEAD<span class="dot">·</span>RECKONING</span>
-    <span class="tagline">A GPS interference archive</span>
-    <span class="topbar-date" id="mapDate" aria-live="polite">––––-––-––</span>
+    <span class="tagline">Airliners map GPS interference every day.</span>
+    <!-- the check: opened by its name or by the ? button. The validation
+         sentences are quoted from validation.html (a test keeps them in step). -->
+    <div class="check">
+      <button class="check-btn" id="checkBtn" aria-expanded="false" aria-controls="checkCard">How it was checked</button>
+      <section class="check-card" id="checkCard" hidden tabindex="-1" aria-label="How it was checked">
+        <button class="close" id="checkClose" aria-label="close">×</button>
+        <p class="check-note">Aircraft broadcast how much they trust their own GPS. Where many aircraft at once
+        report degraded satellite navigation, something may be interfering with it. This map remembers that,
+        day by day.</p>
+        <div class="check-num">94%</div>
+        <p class="check-claim" data-quote="validation-h2">The archive finds a median 94% of EASA's top 20 that it can score</p>
+        <p class="check-note" data-quote="validation-pass">The pass mark was 70%, written down and committed before the comparison ran.</p>
+        <a href="validation.html">Validation</a>
+      </section>
+    </div>
     <span class="spacer"></span>
     <a class="byline" href="https://walker-robinson.com" target="_blank" rel="noopener">Built by Walker Robinson</a>
     <nav>
@@ -70,8 +84,7 @@
     <!-- overlays -->
     <div class="map-overlay controls">
       <div class="panel collapsible" id="controlsPanel">
-        <button class="collapse-btn" data-collapse data-label="layer" aria-label="collapse layer panel"></button>
-        <h3>Layer</h3>
+        <button class="collapse-btn" data-collapse data-label="Layer" aria-label="Layer" aria-expanded="true"></button>
         <div class="seg" id="modeToggle" role="group" aria-label="color mode">
           <button data-mode="raw" aria-pressed="true">Degraded %</button>
           <button data-mode="anomaly" aria-pressed="false">Anomaly</button>
@@ -91,25 +104,8 @@
     </div>
 
     <div class="map-overlay right-stack">
-      <div class="legend panel collapsible" id="legend">
-        <button class="collapse-btn" data-collapse data-label="legend" aria-label="collapse legend"></button>
-        <h3 id="legendTitle">Aircraft with degraded GPS</h3>
-        <div class="ramp raw" id="legendRamp"></div>
-        <div class="ramp-labels"><span id="legLo">0%</span><span id="legHi">100%</span></div>
-        <p class="legend-cap" id="legendCap"></p>
-        <div class="swatch-row"><span class="swatch quiet"></span>
-          <span>watched &amp; quiet: aircraft seen, GPS healthy</span></div>
-        <div class="swatch-row"><span class="swatch insufficient"></span>
-          <span>too few aircraft: not measured</span></div>
-        <div class="swatch-row"><span class="swatch nocell"></span>
-          <span>no cell: no aircraft seen</span></div>
-        <div class="swatch-row"><span class="swatch outlined"></span>
-          <span>outlined: airspace closed or reduced coverage (blind here)</span></div>
-      </div>
-
-      <div class="region-box panel collapsible" id="regionBox">
-        <button class="collapse-btn" data-collapse data-label="regions" aria-label="collapse regions"></button>
-        <h3>Watch regions</h3>
+      <div class="region-box collapsible" id="regionBox">
+        <button class="collapse-btn" data-collapse data-label="Watch regions" aria-label="Watch regions" aria-expanded="true"></button>
         <div class="region-list" id="regionChips"></div>
       </div>
     </div>
@@ -140,25 +136,6 @@
       <div class="body" id="drBody"></div>
     </aside>
 
-    <!-- front door: shown on first visit, reopened by the ? button. The
-         validation sentences are quoted from validation.html (a test keeps them
-         in step). -->
-    <section class="front-door" id="intro" hidden aria-labelledby="fdTitle">
-      <h1 id="fdTitle">Airliners map GPS interference every day. This archive keeps the record.</h1>
-      <p class="fd-line">Aircraft broadcast how much they trust their own GPS. Where many
-      aircraft at once report degraded satellite navigation, something may be
-      interfering with it. This map remembers that, day by day.</p>
-      <div class="fd-stat">
-        <div class="fd-num">94%</div>
-        <p class="fd-claim" data-quote="validation-h2">The archive finds a median 94% of EASA's top 20 that it can score</p>
-        <p class="fd-note" data-quote="validation-pass">The pass mark was 70%, written down and committed before the comparison ran.</p>
-      </div>
-      <div class="fd-actions">
-        <button class="fd-go" id="introGo">Explore the map</button>
-        <a href="validation.html">How it was checked</a>
-      </div>
-    </section>
-
     <!-- shown in place of the map when the browser cannot run WebGL -->
     <figure class="static-day" id="staticDay" hidden>
       <img id="staticImg" alt="" />
@@ -175,29 +152,47 @@
   </div>
 
   <div class="scrubber collapsible" id="scrubber">
-    <button class="collapse-btn" data-collapse aria-label="collapse timeline"></button>
-    <!-- always-visible trend band: strong-degraded cells per day across the whole
-         archive, so the arc of interference is present even while the full
-         controls stay folded. Click it to jump to a day. -->
-    <div class="trend-strip" id="trendStrip">
-      <div class="trend-head">
-        <span class="trend-label">Degraded hotspot cells per day ·
-          <span class="trend-now" id="trendNow">–</span></span>
-        <span class="trend-coverage" id="trendCoverage"></span>
+    <!-- the key: every state the map can show, always on screen -->
+    <div class="key" id="legend">
+      <div class="key-ramp">
+        <span class="key-title" id="legendTitle">Aircraft with degraded GPS</span>
+        <span class="key-end" id="legLo">0%</span>
+        <span class="ramp raw" id="legendRamp"></span>
+        <span class="key-end" id="legHi">100%</span>
       </div>
-      <svg class="trend-svg" id="trendSvg" role="img"
-        aria-label="daily count of strongly-degraded cells across the archive"></svg>
+      <div class="swatch-row" title="watched &amp; quiet: aircraft seen, GPS healthy"><span class="swatch quiet"></span>
+        <span>watched &amp; quiet</span></div>
+      <div class="swatch-row"><span class="swatch insufficient"></span>
+        <span>too few aircraft<span class="key-more">: not measured</span></span></div>
+      <div class="swatch-row" title="no cell: no aircraft seen"><span class="swatch nocell"></span>
+        <span>no aircraft seen</span></div>
+      <div class="swatch-row key-more" title="outlined: airspace closed or reduced coverage (blind here)"><span class="swatch outlined"></span>
+        <span>airspace closed or reduced coverage</span></div>
+      <p class="legend-cap" id="legendCap"></p>
     </div>
-    <div class="scrub-head">
-      <span class="scrub-meta" id="scrubMeta"
-        title="each cell is an H3 hex (~1,770 km²) that had at least one aircraft this UTC day; high-confidence = 10+ aircraft"></span>
-    </div>
-    <div class="scrub-row">
-      <button class="play" id="playBtn" aria-label="play">▶</button>
-      <div class="track-wrap">
-        <div class="track"><div class="fill" id="trackFill"></div></div>
+    <div class="tl">
+      <button class="collapse-btn" data-collapse data-label="timeline" aria-label="timeline" aria-expanded="true"></button>
+      <div class="tl-day">
+        <button class="play" id="playBtn" aria-label="play">▶</button>
+        <div>
+          <button class="tl-date" id="mapDate" aria-haspopup="dialog" title="jump to a date">––––-––-––</button>
+          <div class="trend-head"><span class="trend-now" id="trendNow">–</span>
+            <span class="trend-label">degraded hotspot cells this day</span></div>
+        </div>
+      </div>
+      <!-- one object: the daily record is the scrubber. The curve, the event
+           pins and the range input share the same x for the same day. -->
+      <div class="track-wrap" id="trackWrap">
+        <svg class="trend-svg" id="trendSvg" role="img"
+          aria-label="daily count of strongly-degraded cells across the archive"></svg>
+        <span class="trend-peak" id="trendPeak"></span>
+        <input type="range" class="slider" id="slider" min="0" max="0" value="0" step="1" aria-label="day" />
         <div class="ticks" id="ticks"></div>
-        <input type="range" class="slider" id="slider" min="0" max="0" value="0" step="1" />
+      </div>
+      <div class="tl-meta">
+        <span class="scrub-meta" id="scrubMeta"
+          title="each cell is an H3 hex (~1,770 km²) that had at least one aircraft this UTC day; high-confidence = 10+ aircraft"></span>
+        <span class="trend-coverage" id="trendCoverage"></span>
       </div>
     </div>
   </div>
