@@ -38,7 +38,7 @@
 <div id="app" class="map-page">
   <header class="topbar">
     <span class="brand">DEAD<span class="dot">·</span>RECKONING</span>
-    <h1 class="tagline">Airliners map GPS interference every day.</h1>
+    <h1 class="tagline">Where aircraft report degraded GPS, day by day.</h1>
     <!-- the check: opened by its name or by the ? button. The validation
          sentences are quoted from validation.html (a test keeps them in step). -->
     <div class="check">
@@ -155,20 +155,22 @@
     <!-- the key: every state the map can show, always on screen -->
     <div class="key" id="legend">
       <div class="key-ramp">
-        <span class="key-title" id="legendTitle">Aircraft with degraded GPS</span>
+        <button type="button" class="key-title means" id="legendTitle">Aircraft with degraded GPS</button>
         <span class="key-end" id="legLo">0%</span>
         <span class="ramp raw" id="legendRamp"></span>
         <span class="key-end" id="legHi">100%</span>
       </div>
-      <div class="swatch-row" title="watched &amp; quiet: aircraft seen, GPS healthy"><span class="swatch quiet"></span>
-        <span>watched &amp; quiet</span></div>
-      <div class="swatch-row"><span class="swatch insufficient"></span>
-        <span>too few aircraft<span class="key-more">: not measured</span></span></div>
-      <div class="swatch-row" title="no cell: no aircraft seen"><span class="swatch nocell"></span>
-        <span>no aircraft seen</span></div>
-      <div class="swatch-row key-more" title="outlined: airspace closed or reduced coverage (blind here)"><span class="swatch outlined"></span>
-        <span>airspace closed or reduced coverage</span></div>
-      <p class="legend-cap" id="legendCap"></p>
+      <button type="button" class="swatch-row means" id="steadyRow" hidden data-means="Degraded, not flagged as unusual: at least 1 in 10 aircraft reported degraded GPS, which is close to or below this cell's 28-day normal, or there are too few days to tell."><span class="swatch steady"></span>
+        <span>degraded, not flagged<span class="key-more"> as unusual</span></span></button>
+      <button type="button" class="swatch-row means" data-means="Watched and quiet: enough aircraft seen, and fewer than 1 in 10 reported degraded GPS."><span class="swatch quiet"></span>
+        <span>watched &amp; quiet</span></button>
+      <button type="button" class="swatch-row means" data-means="Too few aircraft: fewer than 5 were seen, so nothing is measured. This is not a quiet reading."><span class="swatch insufficient"></span>
+        <span>too few aircraft<span class="key-more">: not measured</span></span></button>
+      <button type="button" class="swatch-row means" data-means="No aircraft seen: there is no reading here at all."><span class="swatch nocell"></span>
+        <span>no aircraft seen</span></button>
+      <button type="button" class="swatch-row key-more means" data-means="Dashed outline: airspace that is closed, or avoided by most airlines, so the map sees little there."><span class="swatch outlined"></span>
+        <span>airspace closed or reduced coverage</span></button>
+      <p class="legend-cap" id="legendCap" aria-live="polite"></p>
     </div>
     <div class="tl">
       <button class="collapse-btn" data-collapse data-label="timeline" aria-label="timeline" aria-expanded="true"></button>
@@ -177,7 +179,8 @@
         <div>
           <button class="tl-date" id="mapDate" aria-haspopup="dialog" title="jump to a date">––––-––-––</button>
           <div class="trend-head"><span class="trend-now" id="trendNow">–</span>
-            <span class="trend-label">degraded hotspot cells this day</span></div>
+            <button type="button" class="trend-label means" id="trendLabel" data-means="Degraded hotspot cell: a map cell where at least 5 aircraft were seen and at least half of them reported degraded GPS that day.">degraded hotspot cells this day</button></div>
+          <span class="sr-only" id="daySaid" aria-live="polite"></span>
         </div>
       </div>
       <!-- one object: the daily record is the scrubber. The curve, the event
@@ -190,8 +193,8 @@
         <div class="ticks" id="ticks"></div>
       </div>
       <div class="tl-meta">
-        <span class="scrub-meta" id="scrubMeta"
-          title="each cell is an H3 hex (~1,770 km²) that had at least one aircraft this UTC day; high-confidence = 10+ aircraft"></span>
+        <button type="button" class="scrub-meta means" id="scrubMeta"
+          data-means="Each cell is a hexagon of about 1,770 km² that had at least one aircraft this UTC day. High-confidence means 10 or more aircraft."></button>
         <span class="trend-coverage" id="trendCoverage"></span>
       </div>
     </div>

@@ -103,7 +103,7 @@
 
       <p>Other tools already map GPS interference, and <a href="https://gpsjam.org/" target="_blank" rel="noopener">GPSJam</a>'s daily maps go back to 14 February 2022. DeadReckoning was built around one question: how does today compare to what this place is normally like?</p>
 
-      <p>That comparison is the point of keeping an archive. For every cell on the map, DeadReckoning learns a baseline from its own recent history. On the anomaly layer, each new day is measured against that baseline, so a region that is always a little degraded reads as calm against its own normal, while a sudden jump in a place that is usually clean stands out sharply, even when the raw numbers are modest. Interference means something different depending on where it happens, and only a record over time separates a place that is chronically noisy from one that just changed.</p>
+      <p>That comparison is the point of keeping an archive. For every cell on the map, DeadReckoning learns a baseline from its own recent history. On the anomaly layer, each new day is measured against that baseline, so a region that is always degraded is marked as degraded but not unusual, while a sudden jump in a place that is usually clean stands out sharply, even when the raw numbers are modest. Interference means something different depending on where it happens, and only a record over time separates a place that is chronically noisy from one that just changed.</p>
 
       <p>A record with context also prevents a basic error of reading. Heavy interference over a military test range in the American Southwest could be a scheduled exercise, published in advance. Over a contested border, it could be something else. The map attaches the context that is publicly known to each region and its events, so you can check it before deciding what a reading means.</p>
 
@@ -217,7 +217,10 @@
       coverage</em> toggle, on by default). It is a whisper that never competes with a
       real bloom, but it turns the black background into an honest three-state
       reading: <strong>quiet</strong> (watched, calm), <strong>degraded</strong>
-      (the signal), <strong>hatched</strong> (too few aircraft to judge).</p>
+      (the signal), <strong>hatched</strong> (too few aircraft to judge). A cell
+      counts as quiet only if fewer than 1 in 10 of its aircraft reported degraded
+      GPS. On the anomaly layer, cells above that line that are not unusual for
+      their place are drawn in grey, never as quiet.</p>
 
       <h3>The sensor-desert paradox</h3>
       <p>There is a fourth state, and it is the most important caveat in the whole

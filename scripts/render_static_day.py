@@ -6,7 +6,8 @@
 The map page shows this image when the browser cannot start the WebGL map.
 It draws the default Degraded % view with the same rules as the live map:
   - cells below MIN_AIRCRAFT_FLOOR are a hatch, never a value;
-  - measured cells get the faint "watched" carpet under the degraded ramp;
+  - quiet cells (fewer than QUIET_MAX degraded) get the faint "watched" carpet;
+  - degraded cells get the ramp, never the carpet, and never fainter than DEGRADED_OP;
   - bare ground (no cell) is left as ground.
 No basemap is drawn (the job runs offline), so the cells themselves are the
 only geography. Framing matches the live map's opening view (Baltic hotspot).
@@ -50,6 +51,8 @@ THEMES = {
 }
 RAW_GAMMA = 0.6            # app.js RAW_GAMMA
 FILL_OP_MAX = 0.72         # app.js FILL_OP_MAX
+QUIET_MAX = 0.1     # the same two limits as site/js/app.js
+DEGRADED_OP = 0.3
 # Opening view of the live map: center [26, 55], zoom 4.3 at about 1440x860.
 EXTENT = (6.0, 46.0, 47.5, 62.5)   # lon0, lon1 (centre only), lat0, lat1
 
@@ -83,11 +86,13 @@ def render(out: str, theme: str = "dark", width_px: int = 1440, height_px: int =
         if na < C.MIN_AIRCRAFT_FLOOR:
             insuf.append(ring)
             continue
-        quiet.append(ring)
-        t = max(0.0, min(1.0, float(r.get("bad_ratio") or 0))) ** RAW_GAMMA
+        ratio = max(0.0, min(1.0, float(r.get("bad_ratio") or 0)))
+        if ratio < QUIET_MAX:
+            quiet.append(ring)
+        t = ratio ** RAW_GAMMA
         if t > 0:
             rgba = list(ramp(t))
-            rgba[3] = FILL_OP_MAX * t
+            rgba[3] = FILL_OP_MAX * t if ratio < QUIET_MAX else max(DEGRADED_OP, FILL_OP_MAX * t)
             fill.append(ring)
             fill_c.append(tuple(rgba))
 

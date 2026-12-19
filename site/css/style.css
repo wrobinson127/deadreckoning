@@ -267,6 +267,8 @@ header.topbar {
 .swatch.outlined { background:transparent; border:1px dashed #b39ddb; }
 /* bare ground: the map draws no cell where no aircraft was seen that day */
 .swatch.nocell { background:var(--bg); }
+.swatch.steady { background:#9a8f82; opacity:.75; }
+html[data-theme="light"] .swatch.steady { background:#857b70; }
 .swatch.insufficient {
   background-color:#232a33;
   background-image: repeating-linear-gradient(45deg,
@@ -855,6 +857,12 @@ figure.chart .src { display: block; margin-top: 4px; font-size: 12px; color: var
 @media (min-width: 761px) { .key { padding-right: 100px; } }
 .key-ramp { display: flex; align-items: center; gap: 8px; }
 .key-title { color: var(--ink); margin-right: 4px; }
+/* a name that gives its meaning when it is pressed */
+.means { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.key .key-title.means { color: var(--ink); }
+.means:hover, .means[aria-expanded="true"] { color: var(--phosphor); }
+.means:disabled { color: inherit; cursor: default; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .key-end { font-family: var(--mono); font-size: 11px; }
 .key .ramp { width: 132px; height: 10px; margin: 0; border: 0; box-shadow: none; border-radius: 2px; }
 .key .swatch-row { display: flex; align-items: center; gap: 8px; }
@@ -863,7 +871,8 @@ figure.chart .src { display: block; margin-top: 4px; font-size: 12px; color: var
 .key .swatch.nocell { border-color: var(--ink-faint); }
 .legend-cap { flex-basis: 100%; margin: 0; }
 .legend-cap:empty { display: none; }
-.tl { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 30px; align-items: center; }
+/* the date block keeps one width, so the curve and pins never move with the count */
+.tl { display: grid; grid-template-columns: 292px minmax(0, 1fr); column-gap: 16px; align-items: center; }
 .tl-day { display: flex; align-items: center; gap: 14px; }
 .play { width: 46px; height: 46px; font-size: 15px; background: none; border-color: var(--ink-faint); color: var(--ink); }
 .play:hover { background: none; border-color: var(--phosphor); color: var(--phosphor); }
@@ -873,6 +882,9 @@ figure.chart .src { display: block; margin-top: 4px; font-size: 12px; color: var
 .trend-head { display: block; margin: 2px 0 0; white-space: nowrap; font: 400 13px/18px var(--sans); color: var(--ink-dim); }
 .trend-head .trend-now { font: 600 13px/18px var(--mono); color: var(--phosphor); }
 .trend-label { letter-spacing: 0; text-transform: none; }
+/* no day on the map: the key must not read its bare ground as "no aircraft seen" */
+.scrubber.noday .swatch-row { visibility: hidden; }
+.trend-head.none .trend-label { color: var(--warn); }
 .track-wrap { height: 112px; margin: 0; }
 .trend-svg { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; }
 /* stands over the pin stems on its own ground, so neither cuts the other */
@@ -894,7 +906,8 @@ input.slider::-moz-range-thumb { height: 112px; opacity: 0; }
 .tick.event.approx { opacity: 1; }
 .tick.event.approx::before { opacity: .55; }
 .tl-meta { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 20px; margin-top: 6px; }
-.tl-meta span { font-family: var(--mono); font-size: 11px; color: var(--ink-faint); }
+.tl-meta span, .tl-meta .means { font-family: var(--mono); font-size: 11px; color: var(--ink-faint); }
+.tl-meta .means:hover, .tl-meta .means[aria-expanded="true"] { color: var(--phosphor); }
 .date-picker { top: auto; transform: none; }
 /* fold: the curve goes, the key, date and play stay */
 .scrubber .collapse-btn { top: 8px; left: auto; right: var(--gut); transform: none; gap: 8px; border: 0; background: none;
@@ -916,7 +929,7 @@ input.slider::-moz-range-thumb { height: 112px; opacity: 0; }
   #app.map-page > header.topbar { padding: 10px var(--gut) 20px; align-items: center; }
   #app.map-page > .topbar { column-gap: 8px; }
   #app.map-page > .topbar .tagline { font-size: clamp(11px, 3.1vw, 13px); }
-  #app.map-page > .topbar .check { position: static; margin-left: auto; }
+  #app.map-page > .topbar .check { order: 0; position: static; align-self: center; margin: -4px 14px 0 auto; }
   .check-btn { font-size: clamp(11px, 3.1vw, 13px); padding: 6px 0; }
   .check-card { top: calc(100% - 14px); left: var(--gut); width: auto; right: var(--gut); }
   .right-stack { top: 88px; }
@@ -930,14 +943,14 @@ input.slider::-moz-range-thumb { height: 112px; opacity: 0; }
   .play { width: 44px; height: 44px; }
   .track-wrap { height: 92px; margin-top: 2px; }
   .tl-meta { flex-direction: column; gap: 0; }
-  /* folded: one compact bar. Quiet, too few aircraft and no aircraft seen stay
-     apart without opening it; the colour scale and the rest open on a tap. */
+  /* folded: a compact bar that names the view, its colours and every kind of
+     cell. The curve and the rest open on a tap. */
   .scrubber.collapsed { padding-bottom: 8px !important; }
-  .scrubber.collapsed .key { justify-content: space-between; flex-wrap: nowrap; gap: 8px; padding: 6px 0 4px; font-size: 11.5px;
-    line-height: 16px; white-space: nowrap; cursor: pointer; }
+  .scrubber.collapsed .key { gap: 2px 12px; padding: 6px 0 4px; font-size: 11.5px; line-height: 16px; cursor: pointer; }
+  .scrubber.collapsed .key .swatch-row { white-space: nowrap; }
   .scrubber.collapsed .key .swatch-row { gap: 5px; }
   .scrubber.collapsed .key .swatch { width: 12px; height: 10px; }
-  .scrubber.collapsed .key-ramp, .scrubber.collapsed .key-more, .scrubber.collapsed .legend-cap { display: none; }
+  .scrubber.collapsed .key-more, .scrubber.collapsed .legend-cap:not(.asked) { display: none; }
   .scrubber.collapsed .tl-date { font-size: 20px; }
   .scrubber.collapsed .trend-head { margin: 0; }
   .scrubber.collapsed .play { width: 40px; height: 40px; }
@@ -945,3 +958,7 @@ input.slider::-moz-range-thumb { height: 112px; opacity: 0; }
   .drawer { z-index: 7; }
 }
 .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) { width: 26px; padding: 0 !important; }
+/* a phone on its side: the folded bar keeps to the short names there too */
+@media (max-height: 500px) {
+  .scrubber.collapsed .key-more, .scrubber.collapsed .legend-cap:not(.asked) { display: none; }
+}

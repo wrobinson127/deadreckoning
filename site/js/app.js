@@ -12,7 +12,7 @@
     dark: {
       basemap: "https://tiles.openfreemap.org/styles/dark",
       bg: "#0a0c0f",
-      quietFill: "#6aa79c", quietOp: 0.14,
+      quietFill: "#6aa79c", quietOp: 0.14, steady: "#9a8f82",
       hexLine: "rgba(10,12,15,0.55)",
       glow: "#ffdf8f",
       hatch: "rgba(150,165,180,0.9)",
@@ -32,7 +32,7 @@
     light: {
       basemap: "https://tiles.openfreemap.org/styles/positron",
       bg: "#e9edf2",
-      quietFill: "#3f9184", quietOp: 0.24,
+      quietFill: "#3f9184", quietOp: 0.24, steady: "#857b70",
       hexLine: "rgba(28,40,56,0.30)",
       glow: "#d8531c",
       hatch: "rgba(40,52,68,0.5)",
@@ -73,6 +73,12 @@
   const QUIET_FILL = "#6aa79c";  // desaturated teal; luminance-separated from bg so
                                  // it stays legible under color-vision deficiency
   const QUIET_OP = 0.14;         // faint "watched" floor for conf>=medium, low-degraded
+  // Quiet is a claim, so it has a limit: fewer than 1 in 10 aircraft degraded (the
+  // most the quiet control area shows, methodology.html). At or above it a cell
+  // never gets the carpet, in any view, and never fades below DEGRADED_OP.
+  const QUIET_MAX = 0.1;
+  const DEGRADED_OP = 0.3;
+  const UNUSUAL_Z = 1;           // anomaly view: below this a degraded cell is drawn "steady"
   const FILL_OP_MIN = 0.0;       // 0 at bad_ratio=0 so quiet hexes show pure carpet
   const FILL_OP_MAX = 0.72;      // cap so the basemap/geography ghosts through at peak
   const RAW_GAMMA = 0.6;         // <1: nonlinear boost so mid-range degraded % carries more energy
@@ -194,29 +200,32 @@
     const na = Number(rec.n_aircraft) || 0;
     const br = Number(rec.bad_ratio) || 0;
     if (na < state.floor) return { k: "insuf", c: null, op: null };
+    const degraded = br >= QUIET_MAX, q = degraded ? 0 : 1;
     if (state.mode === "coverage") {
       const t = covNorm(na);
-      return { k: "val", c: DR_COLOR.coverage(t), op: 0.32 + 0.45 * t };
+      return { k: "val", q, c: DR_COLOR.coverage(t), op: 0.32 + 0.45 * t };
     }
     if (state.mode === "raw") {
       const t = Math.pow(br, RAW_GAMMA);   // nonlinear: mid-range pops
-      return { k: "val", c: DR_COLOR.raw(t), op: opFor(t),
+      return { k: "val", q, c: DR_COLOR.raw(t), op: degraded ? Math.max(DEGRADED_OP, opFor(t)) : opFor(t),
                ex: br >= EXTREME_RATIO ? 1 : 0 };
     }
     // anomaly
     const bl = state.baselines[rec.hex];
-    if (!bl) return { k: "val", c: "#1c2430", op: 0.18 }; // measured, no baseline yet
-    const z = (br - bl.mean) / Math.max(bl.std, state.stdFloor);
+    const z = bl ? (br - bl.mean) / Math.max(bl.std, state.stdFloor) : null;
+    // Degraded, but no more than usual for this cell (or with no baseline to
+    // say): its own colour and its own row in the key, never the quiet carpet.
+    if (degraded && (z == null || z < UNUSUAL_Z)) return { k: "val", q, c: pal().steady, op: 0.5, z };
+    if (!bl) return { k: "val", q, c: "#1c2430", op: 0.18 }; // measured, no baseline yet
     // Opacity is DECOUPLED from z: any above-baseline cell gets a legible fixed
     // floor (was op = z/clip, which pushed mean anomaly opacity to ~0.09 and made
-    // the layer read as empty). Cells at or below their own baseline are not
-    // anomalies — the point of this view — so they recede to a faint ghost
-    // (chronic zones that match their baseline correctly go quiet here). The
+    // the layer read as empty). Quiet cells at or below their own baseline
+    // recede to a faint ghost over the carpet. The
     // magma ramp still sorts intensity by color; opacity just guarantees any real
     // anomaly is visible. 2.7 glow on the strongest (>= 70% of the clip).
     const zc = Math.max(0, Math.min(1, z / state.anomalyClip));
-    const op = z <= 0 ? 0.05 : 0.35 + 0.4 * zc;
-    return { k: "val", c: DR_COLOR.anomaly(z, state.anomalyClip),
+    const op = z <= 0 ? 0.05 : (degraded ? 0.5 : 0.35) + (degraded ? 0.25 : 0.4) * zc;
+    return { k: "val", q, c: DR_COLOR.anomaly(z, state.anomalyClip),
              op, z,
              ex: z >= state.anomalyClip * 0.7 ? 1 : 0 };
   }
@@ -462,13 +471,13 @@
     const before = firstSymbolId();
 
     // Quiet-coverage carpet (bottom): a faint "watched airspace" floor under every
-    // measured hex. Default on. Reads as coverage at continental zoom; never
+    // measured hex that is quiet (QUIET_MAX). Default on. Reads as coverage at continental zoom; never
     // competes with a bloom (QUIET_OP is a whisper vs the signal ramp above it).
     map.addLayer({
       id: "hex-quiet", type: "fill", source: "hexes",
       paint: {
         "fill-color": pal().quietFill,
-        "fill-opacity": ["case", ["==", ["feature-state", "k"], "val"], pal().quietOp, 0],
+        "fill-opacity": ["case", ["==", ["feature-state", "q"], 1], pal().quietOp, 0],
       },
     }, before);
     // Signal (the blooms) — color + capped opacity ramp, on top of the carpet.
@@ -639,6 +648,36 @@
     if (added) map.getSource("hexes").setData(state.geomFC);
   }
 
+  const CLEAR = { c: null, k: "none", op: 0, ex: 0, q: 0 };
+  // No day on the map: nothing drawn, nothing to read, and the date block says why.
+  function clearDay(why) {
+    for (const h of state.prevActive) map.setFeatureState({ source: "hexes", id: h }, CLEAR);
+    state.prevActive = new Set();
+    state.dayData = null;
+    updateEventPins(null);
+    resetReadout();
+    el("scrubMeta").textContent = "";
+    el("scrubber").classList.add("noday");
+    dayLine(null, why);
+  }
+  // The line under the date: the day's count, or in words why there is none.
+  function dayLine(count, why) {
+    document.querySelector(".trend-head").classList.toggle("none", count == null);
+    el("trendNow").textContent = count == null ? "" : count.toLocaleString();
+    el("trendLabel").textContent = why || "degraded hotspot cells this day";
+    el("trendLabel").disabled = count == null;
+  }
+  // Said once the day has settled, not for every day a drag or playback passes.
+  let sayTimer = 0;
+  function say(day) {
+    clearTimeout(sayTimer);
+    if (state.playing) return;
+    sayTimer = setTimeout(() => {
+      const n = el("trendNow").textContent, what = el("trendLabel").textContent;
+      el("daySaid").textContent = n ? `${day}: ${n} ${what}` : what;
+    }, 500);
+  }
+
   function renderDay() {
     const day = state.manifest.days[state.idx];
     const entry = state.dayCache.get(day);
@@ -649,14 +688,14 @@
     for (const r of entry.records) {
       const st = styleFor(r);
       map.setFeatureState({ source: "hexes", id: r.hex },
-        { c: st.c, k: st.k, op: st.op, ex: st.ex || 0 });
+        { c: st.c, k: st.k, op: st.op, ex: st.ex || 0, q: st.q || 0 });
       nextActive.add(r.hex);
       if (r.confidence === "high") nHigh++;
       if (st.k === "insuf") nInsuf++;
     }
     // clear hexes that were shown yesterday but not today
     for (const h of state.prevActive) {
-      if (!nextActive.has(h)) map.setFeatureState({ source: "hexes", id: h }, { c: null, k: "none", op: 0, ex: 0 });
+      if (!nextActive.has(h)) map.setFeatureState({ source: "hexes", id: h }, CLEAR);
     }
     state.prevActive = nextActive;
     state.dayData = entry.byHex;
@@ -678,19 +717,35 @@
     el("mapDate").textContent = fmtDate(day);
     el("slider").value = idx;
     el("slider").setAttribute("aria-valuetext", day);
+    state.failed = false;
+    const t = (state.trend || []).find((d) => d.date === day);
+    const count = () => dayLine(t ? t.strong : null, t ? null : `no count for ${day}`);
+    count();
     drawTrend();   // move the trend-strip cursor to the current day
+    // the last day's map may stand under the new date for a moment, not longer
+    const slow = setTimeout(() => {
+      if (token !== state.navToken) return;
+      clearDay(`loading ${day}`);
+    }, 400);
     try {
       await loadDay(day);
+      clearTimeout(slow);
       if (token !== state.navToken) return;   // superseded by a newer navigation
       renderDay();
+      el("scrubber").classList.remove("noday");
+      count();
+      say(day);
     } catch (e) {
+      clearTimeout(slow);
       if (token !== state.navToken) return;   // stale failure from a superseded load
       // A listed day that won't load/parse is a real gap, not "awaiting nightly"
       // (the manifest only ever lists already-processed days). Make it legible and
       // persistent — which day failed — instead of a fleeting toast.
       console.error(`day ${day} failed to load:`, e);
-      el("scrubMeta").textContent = `no data for ${day}: see console`;
-      toast(`no data for ${day}`);
+      state.failed = true;
+      clearDay(`no data loaded for ${day}`);
+      drawTrend();
+      say(day);
       return;
     }
     updateEventPins(day);   // spatial markers for events within ±1 day of this date
@@ -1004,10 +1059,8 @@
     svg.selectAll("*").remove();
     const series = state.trend || [];
     const w = node.clientWidth, h = node.clientHeight;
-    if (series.length < 2) return;
+    if (series.length < 2 || !w) return;
     const i = Math.max(0, Math.min(series.length - 1, state.idx));
-    el("trendNow").textContent = series[i].strong.toLocaleString();
-    if (!w) return;   // folded: the day's count still shows
     const gb = 18, gt = 30;   // year labels below, pin labels above
     const x = d3.scaleLinear().domain([0, series.length - 1]).range([TL_INSET, w - TL_INSET]);
     const maxY = d3.max(series, (d) => d.strong) || 1;
@@ -1039,12 +1092,15 @@
     // the archive's highest day, named where it stands: the scale of the curve
     const pk = series.findIndex((d) => d.strong === maxY), pl = el("trendPeak");
     pl.textContent = `peak ${maxY.toLocaleString()}`;
-    pl.style.right = (w - x(pk) + 5) + "px";
-    pl.style.top = (y(maxY) - 3) + "px";
-    const mx = x(i);
+    const mx = x(i), px = x(pk);
+    pl.style.left = px + 5 + "px";
+    if ((mx > px + 2 && mx < px + pl.offsetWidth + 8) || px + pl.offsetWidth + 5 > w)   // the day's own line stands there
+      pl.style.left = px - pl.offsetWidth - 5 + "px";
+    pl.style.top = (y(maxY) - 7) + "px";
+    svg.append("circle").attr("class", "peak-dot").attr("cx", px).attr("cy", y(maxY)).attr("r", 2.5).attr("fill", faint);
     svg.append("line").attr("x1", mx).attr("x2", mx).attr("y1", gt - 8).attr("y2", y(0))
       .attr("stroke", tok("--ink")).attr("stroke-width", 1.5);
-    svg.append("circle").attr("cx", mx).attr("cy", y(series[i].strong))
+    if (!state.failed) svg.append("circle").attr("class", "day-dot").attr("cx", mx).attr("cy", y(series[i].strong))
       .attr("r", 4).attr("fill", tok("--ink"));
   }
 
@@ -1276,18 +1332,24 @@
       b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
     const L = ({
       raw:      { title: "Aircraft with degraded GPS", ramp: "raw",  lo: "0%",     hi: "100%",
-                  hint: "Share of aircraft reporting degraded GPS in each cell this day." },
+                  hint: "Each cell's colour is the share of its aircraft that reported degraded GPS this day: dark red is few, pale yellow is nearly all.",
+                  hintLight: "Each cell's colour is the share of its aircraft that reported degraded GPS this day: pale is few, deep red is nearly all." },
       anomaly:  { title: "Anomaly vs baseline (σ)",    ramp: "anom", lo: "normal", hi: state.anomalyClip + "σ+",
-                  cap: "Where interference is new or worsening versus each cell's own 28-day normal. Areas that match their long-run normal recede, even if chronically degraded." },
+                  cap: "Where degraded GPS is new or worsening against each cell's own 28-day normal." },
       coverage: { title: "Aircraft per cell (log)",    ramp: "cov",  lo: "5",      hi: "1,500+",
                   cap: "How heavily each area is watched, so you can tell blindness from calm." },
     })[mode] || {};
     el("legendTitle").textContent = L.title || "";
-    el("legendTitle").title = L.hint || "";
+    const noBase = mode === "anomaly" && !Object.keys(state.baselines).length;
+    el("legendTitle").dataset.means = (themeName() === "light" && L.hintLight) || L.hint || L.cap || "";
+    el("legendTitle").title = el("legendTitle").dataset.means;
+    el("steadyRow").hidden = mode !== "anomaly";
+    el("scrubber").dataset.mode = mode;
     el("legendRamp").className = "ramp " + (L.ramp || "raw");
     el("legLo").textContent = L.lo || "";
     el("legHi").textContent = L.hi || "";
-    el("legendCap").textContent = L.cap || "";
+    state.cap = noBase ? "The 28-day normals did not load, so nothing here can be called unusual." : (L.cap || "");
+    meaning(null);
     // the quiet carpet is not drawn in Coverage mode, so its key row goes too
     const qRow = document.querySelector("#legend .swatch.quiet");
     if (qRow) qRow.parentElement.hidden = mode === "coverage";
@@ -1301,11 +1363,21 @@
     syncBars();                              // the key's height changes with the mode
     requestAnimationFrame(placeControls);
   }
+  // Tap a name in the key, or a figure beside the date, and its meaning takes the
+  // line under the key; tap it again and the line goes back.
+  function meaning(b) {
+    const cap = el("legendCap"), off = !b || b.getAttribute("aria-expanded") === "true";
+    document.querySelectorAll("#scrubber .means").forEach((m) => m.setAttribute("aria-expanded", String(m === b && !off)));
+    cap.textContent = off ? state.cap || "" : b.dataset.means;
+    cap.classList.toggle("asked", !off);
+    syncBars();
+    requestAnimationFrame(placeControls);
+  }
   function setQuiet(on) {
     state.quiet = on;
     const op = pal().quietOp * (on ? 1 : QUIET_DIM);
     map.setPaintProperty("hex-quiet", "fill-opacity",
-      ["case", ["==", ["feature-state", "k"], "val"], op, 0]);
+      ["case", ["==", ["feature-state", "q"], 1], op, 0]);
   }
   function setHatch(on) {
     state.hatch = on;
@@ -1528,6 +1600,7 @@
         const box = btn.closest(".collapsible");
         if (!box) return;
         fold(box, !box.classList.contains("collapsed"));
+        if (box.id === "scrubber" && box.classList.contains("collapsed")) meaning(null);
         // the trend svg has zero width while the scrubber is folded, so redraw it
         // once the timeline is expanded and the strip has a measurable width.
         if (box.id === "scrubber" && !box.classList.contains("collapsed")) {
@@ -1541,6 +1614,12 @@
     // On a phone it starts as one compact bar that opens on a tap: the day, play
     // and what an uncoloured cell means stay on screen.
     if (window.innerHeight < 520 || PHONE()) fold(el("scrubber"), true);
+    document.querySelectorAll("#scrubber .means").forEach((b) => {
+      b.title = b.dataset.means || "";
+      b.setAttribute("aria-expanded", "false");
+      b.setAttribute("aria-controls", "legendCap");
+      b.addEventListener("click", () => meaning(b));
+    });
     el("legend").addEventListener("click", () => {
       if (PHONE() && el("scrubber").classList.contains("collapsed"))
         el("scrubber").querySelector("[data-collapse]").click();
