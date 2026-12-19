@@ -73,12 +73,10 @@
   const QUIET_FILL = "#6aa79c";  // desaturated teal; luminance-separated from bg so
                                  // it stays legible under color-vision deficiency
   const QUIET_OP = 0.14;         // faint "watched" floor for conf>=medium, low-degraded
-  // Quiet is a claim, so it has a limit: fewer than 1 in 10 aircraft degraded (the
-  // most the quiet control area shows, methodology.html). At or above it a cell
-  // never gets the carpet, in any view, and never fades below DEGRADED_OP.
-  const QUIET_MAX = 0.1;
+  // Quiet is a claim, so it has a limit (state.quietMax, from pipeline/config.py by
+  // way of the manifest). At or above it a cell never gets the carpet, in any
+  // view, and never fades below DEGRADED_OP.
   const DEGRADED_OP = 0.3;
-  const UNUSUAL_Z = 1;           // anomaly view: below this a degraded cell is drawn "steady"
   const FILL_OP_MIN = 0.0;       // 0 at bad_ratio=0 so quiet hexes show pure carpet
   const FILL_OP_MAX = 0.72;      // cap so the basemap/geography ghosts through at peak
   const RAW_GAMMA = 0.6;         // <1: nonlinear boost so mid-range degraded % carries more energy
@@ -110,6 +108,9 @@
     stdFloor: 0.02,
     anomalyClip: 4,
     floor: 5,
+    quietMax: 0.1,
+    unusualZ: 1,
+    baseDays: 28,
     regionsGeo: null,
     regions: {},        // id -> profile
     events: [],
@@ -145,8 +146,11 @@
   const PREVIEW = /^(localhost|127\.|0\.0\.0\.0|\[?::1\]?)$/.test(location.hostname);
 
   // ---------- data ----------
+  // A request that stalls without failing would leave the loading screen up for
+  // good, so every request has a limit (body included).
+  const get = (url, ms = 30000) => fetch(url, { signal: AbortSignal.timeout(ms) });
   async function getJSON(url) {
-    const r = await fetch(url);
+    const r = await get(url);
     if (!r.ok) throw new Error(`${url}: ${r.status}`);
     return r.json();
   }
@@ -160,7 +164,7 @@
     if (typeof DecompressionStream === "undefined") {
       throw new Error("This browser lacks DecompressionStream (gzip); please update it.");
     }
-    const r = await fetch(url);
+    const r = await get(url);
     if (!r.ok) throw new Error(`${url}: ${r.status}`);
     const stream = r.body.pipeThrough(new DecompressionStream("gzip"));
     const text = await new Response(stream).text();
@@ -200,7 +204,7 @@
     const na = Number(rec.n_aircraft) || 0;
     const br = Number(rec.bad_ratio) || 0;
     if (na < state.floor) return { k: "insuf", c: null, op: null };
-    const degraded = br >= QUIET_MAX, q = degraded ? 0 : 1;
+    const degraded = br >= state.quietMax, q = degraded ? 0 : 1;
     if (state.mode === "coverage") {
       const t = covNorm(na);
       return { k: "val", q, c: DR_COLOR.coverage(t), op: 0.32 + 0.45 * t };
@@ -215,7 +219,7 @@
     const z = bl ? (br - bl.mean) / Math.max(bl.std, state.stdFloor) : null;
     // Degraded, but no more than usual for this cell (or with no baseline to
     // say): its own colour and its own row in the key, never the quiet carpet.
-    if (degraded && (z == null || z < UNUSUAL_Z)) return { k: "val", q, c: pal().steady, op: 0.5, z };
+    if (degraded && (z == null || z < state.unusualZ)) return { k: "val", q, c: pal().steady, op: 0.5, z };
     if (!bl) return { k: "val", q, c: "#1c2430", op: 0.18 }; // measured, no baseline yet
     // Opacity is DECOUPLED from z: any above-baseline cell gets a legible fixed
     // floor (was op = z/clip, which pushed mean anomaly opacity to ~0.09 and made
@@ -349,7 +353,7 @@
     window.addEventListener("dr:themechange", () => location.reload());
     let style = fallbackStyle();
     try {
-      const r = await fetch(pal().basemap);
+      const r = await get(pal().basemap, 8000);
       if (r.ok) style = curateStyle(await r.json());
     } catch (e) { /* offline: keep fallback */ }
 
@@ -409,7 +413,12 @@
 
     // Fire onMapReady exactly once, whether the hosted style loads or we fall back.
     let mapReady = false;
-    const ready = () => { if (mapReady) return; mapReady = true; onMapReady(); };
+    const ready = () => {
+      if (mapReady) return;
+      mapReady = true;
+      // an error in here happens inside a map event, where nothing else catches it
+      try { onMapReady(); } catch (e) { fail(e, "Couldn't draw the map. Refresh to try again."); }
+    };
     map.on("load", ready);
     // Watchdog: reassure at 8s; fall back to a keyless minimal basemap at 11s so
     // the app never hangs on a slow/unreachable tile CDN.
@@ -422,8 +431,8 @@
     setTimeout(() => {
       if (mapReady) return;
       try {
-        map.setStyle(fallbackStyle());
-        map.once("styledata", ready);
+        map.once("style.load", ready);   // the new style's own event, listened for first
+        map.setStyle(fallbackStyle(), { diff: false });
         toast("basemap slow: using a minimal map");
       } catch (e) { ready(); }
     }, 11000);
@@ -471,7 +480,7 @@
     const before = firstSymbolId();
 
     // Quiet-coverage carpet (bottom): a faint "watched airspace" floor under every
-    // measured hex that is quiet (QUIET_MAX). Default on. Reads as coverage at continental zoom; never
+    // measured hex that is quiet (state.quietMax). Default on. Reads as coverage at continental zoom; never
     // competes with a bloom (QUIET_OP is a whisper vs the signal ramp above it).
     map.addLayer({
       id: "hex-quiet", type: "fill", source: "hexes",
@@ -721,6 +730,7 @@
     const t = (state.trend || []).find((d) => d.date === day);
     const count = () => dayLine(t ? t.strong : null, t ? null : `no count for ${day}`);
     count();
+    oldNote();
     drawTrend();   // move the trend-strip cursor to the current day
     // the last day's map may stand under the new date for a moment, not longer
     const slow = setTimeout(() => {
@@ -1335,12 +1345,12 @@
                   hint: "Each cell's colour is the share of its aircraft that reported degraded GPS this day: dark red is few, pale yellow is nearly all.",
                   hintLight: "Each cell's colour is the share of its aircraft that reported degraded GPS this day: pale is few, deep red is nearly all." },
       anomaly:  { title: "Anomaly vs baseline (σ)",    ramp: "anom", lo: "normal", hi: state.anomalyClip + "σ+",
-                  cap: "Where degraded GPS is new or worsening against each cell's own 28-day normal." },
+                  cap: "Where degraded GPS is new or worsening against each cell's most recent 28-day normal." },
       coverage: { title: "Aircraft per cell (log)",    ramp: "cov",  lo: "5",      hi: "1,500+",
                   cap: "How heavily each area is watched, so you can tell blindness from calm." },
     })[mode] || {};
     el("legendTitle").textContent = L.title || "";
-    const noBase = mode === "anomaly" && !Object.keys(state.baselines).length;
+    const noBase = mode === "anomaly" && !hasNormals();
     el("legendTitle").dataset.means = (themeName() === "light" && L.hintLight) || L.hint || L.cap || "";
     el("legendTitle").title = el("legendTitle").dataset.means;
     el("steadyRow").hidden = mode !== "anomaly";
@@ -1349,6 +1359,7 @@
     el("legLo").textContent = L.lo || "";
     el("legHi").textContent = L.hi || "";
     state.cap = noBase ? "The 28-day normals did not load, so nothing here can be called unusual." : (L.cap || "");
+    oldNote();
     meaning(null);
     // the quiet carpet is not drawn in Coverage mode, so its key row goes too
     const qRow = document.querySelector("#legend .swatch.quiet");
@@ -1362,6 +1373,15 @@
     renderDay();   // also refreshes the readout in the new mode
     syncBars();                              // the key's height changes with the mode
     requestAnimationFrame(placeControls);
+  }
+  const hasNormals = () => Object.keys(state.baselines).length > 0;
+  // There is one normal per cell, from its latest days (pipeline/baselines.py), so
+  // in the anomaly view an older day is judged out of its own time: say so.
+  function oldNote() {
+    const days = state.manifest.days, note = el("oldNote"), was = note.hidden;
+    note.hidden = state.mode !== "anomaly" || !hasNormals() || state.idx >= days.length - state.baseDays;
+    note.textContent = note.hidden ? "" : `${days[state.idx]} is judged against recent days, not its own time.`;
+    if (was !== note.hidden) { syncBars(); requestAnimationFrame(placeControls); }
   }
   // Tap a name in the key, or a figure beside the date, and its meaning takes the
   // line under the key; tap it again and the line goes back.
@@ -1518,6 +1538,9 @@
     state.stdFloor = baselines.std_floor || 0.02;
     state.anomalyClip = manifest.anomaly_clip || 4;
     state.floor = manifest.min_aircraft_floor || 5;
+    state.quietMax = manifest.quiet_max || state.quietMax;
+    state.unusualZ = manifest.unusual_z || state.unusualZ;
+    state.baseDays = baselines.window_days || state.baseDays;
     state.regionsGeo = regionsGeo;
     state.regions = Object.fromEntries((regions.regions || []).map((r) => [r.id, r]));
     state.events = events.events || [];

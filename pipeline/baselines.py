@@ -8,9 +8,9 @@ an anomaly z-score client-side as (bad_ratio - mean) / max(std, STD_FLOOR); this
 keeps daily files pure aggregates and lets the raw/anomaly toggle be a formula,
 not a second data copy.
 
-Causality note: the baseline uses the window of available days around each date
-(not strictly trailing), which is appropriate for a retrospective archive. This
-is documented in docs/METHODOLOGY.md.
+Causality note: there is one baseline per hex, from its most recent qualifying
+days, and every date in the archive is judged against it. An old day is therefore
+compared with recent days, not its own time; the site says so on those days.
 
 Output: data/baselines.json
     {

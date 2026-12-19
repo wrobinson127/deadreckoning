@@ -25,7 +25,7 @@ attribution of cause lives only in region context profiles, with sources.
 
 ## What it shows
 - A world map of H3 hexes colored by **anomaly score** (deviation from each
-  hex's own rolling baseline), with a toggle to raw degraded-aircraft ratio.
+  hex's own most recent 28-day baseline), with a toggle to raw degraded-aircraft ratio.
 - A **date scrubber** with play, spanning the available archive.
 - **Honest uncertainty as a feature**: every hex carries sample counts and a
   confidence tier. Low-sample hexes render visibly distinct: you can always

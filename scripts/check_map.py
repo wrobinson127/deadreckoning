@@ -10,6 +10,8 @@
   2. A day that fails to load, or is slow, leaves no other day's cells or count
      under its date, and the line by the date says so.
   3. The curve and the event pins stay put whatever the day's count.
+  4. In the anomaly view, a day older than the normals it is judged by says so.
+  5. A request that stalls ends in a map or a message, never an endless loader.
 """
 import functools
 import http.server
@@ -21,8 +23,11 @@ import threading
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+from pipeline.config import BASELINE_WINDOW_DAYS, QUIET_MAX  # noqa: E402
+
 JS = open(os.path.join(ROOT, "site", "js", "app.js"), encoding="utf-8").read()
-QUIET_MAX, DEGRADED_OP = (float(re.search(rf"const {n} = ([0-9.]+);", JS).group(1)) for n in ("QUIET_MAX", "DEGRADED_OP"))
+DEGRADED_OP = float(re.search(r"const DEGRADED_OP = ([0-9.]+);", JS).group(1))
 BAD = []
 
 
@@ -100,7 +105,20 @@ def main():
                 check(f"{mode}: the key on screen names the view and its cells {at}",
                       has(title) and has("too few aircraft") and has("no aircraft seen")
                       and has("watched & quiet") == (mode != "coverage") and has("degraded, not flagged") == (mode == "anomaly"), key)
+            # one normal per cell, from recent days: older days say so
+            every = pg.evaluate("async () => (await (await fetch('data/manifest.json')).json()).days")
+            edge = len(every) - BASELINE_WINDOW_DAYS
+            pg.evaluate("document.querySelector('[data-mode=anomaly]').click()")
+            said = {}
+            for d in (every[edge - 1], every[edge], "2024-06-01"):
+                go(pg, d)
+                said[d] = pg.is_visible("#oldNote") and pg.inner_text("#oldNote") or ""
+            check(f"a day older than the normals says so {at}",
+                  list(said.values()) == [f"{every[edge - 1]} is judged against recent days, not its own time.", "",
+                                          "2024-06-01 is judged against recent days, not its own time."], said)
             pg.evaluate("document.querySelector('[data-mode=raw]').click()")
+            check(f"the degraded view needs no such line {at}", not pg.is_visible("#oldNote"))
+            go(pg, newest)
 
             pg.locator("#trendLabel").click()
             check(f"the hotspot count gives its meaning when pressed {at}", pg.is_visible("#legendCap") and "at least half" in pg.inner_text("#legendCap"))
@@ -149,6 +167,23 @@ def main():
                 seen.append(pg.evaluate(PLACE))
             check(f"the curve and pins do not move with the count {at}", len(seen[0]) > 5 and all(s == seen[0] for s in seen), [days, [s[:2] for s in seen]])
             ctx.close()
+
+        # stalled requests: held open, neither answered nor refused
+        for name, pattern, opens in (("basemap style", "**/styles/*", True), ("basemap tiles", "**/*.pbf*", True),
+                                     ("map library", "**/maplibre-gl.js", False),
+                                     ("manifest", "**/data/manifest.json", False), ("first day", "**/data/daily/*", True)):
+            pg = b.new_page()
+            pg.route(pattern, lambda r: None)
+            pg.goto(url, wait_until="commit")
+            try:
+                pg.wait_for_selector("#loader.hide, #loader.failed", state="attached", timeout=70000)
+                got = pg.evaluate("[document.getElementById('loader').className, document.querySelector('#loader .msg').textContent, document.querySelector('.trend-head').innerText.trim()]")
+            except Exception:
+                got = ["still loading", "", ""]
+            check(f"a stalled {name} ends in {'the map' if opens else 'a message'}", ("hide" in got[0]) == opens and "still" not in got[0]
+                  and (name != "first day" or got[2].startswith("no data loaded")), got)
+            pg.unroute_all(behavior="ignoreErrors")
+            pg.close()
         b.close()
     srv.shutdown()
     print("ALL PASS" if not BAD else f"{len(BAD)} FAILED")

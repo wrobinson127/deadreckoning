@@ -22,7 +22,9 @@ quick reference:
 | `BAD_AIRCRAFT_MAJORITY` | 0.5 | strictly > half of an aircraft's reports degraded ⇒ bad |
 | `MIN_AIRCRAFT_FLOOR` | 5 | below this ⇒ "insufficient", never a value/color |
 | `CONFIDENCE_HIGH_MIN` / `CONFIDENCE_MEDIUM_MIN` | 10 / 5 | ≥10 ⇒ high; 5–9 ⇒ medium; <5 ⇒ insufficient |
-| `BASELINE_WINDOW_DAYS` | 28 | rolling baseline window |
+| `QUIET_MAX` | 0.10 | a measured cell is quiet only below this ratio |
+| `UNUSUAL_Z` | 1.0 | anomaly view: degraded cells below this z are drawn grey |
+| `BASELINE_WINDOW_DAYS` | 28 | most recent qualifying days in the baseline |
 | `BASELINE_MIN_DAYS` | 7 | min qualifying days before a hex earns a baseline |
 | `BASELINE_STD_FLOOR` | 0.02 | floor on std for z-scores (in `bad_ratio` units) |
 | `FLIGHTS_TOP_N` / `FLIGHTS_MIN_BAD_RATIO` | 10 / 0.5 | affected-flights cap and the hex ratio that earns the list |
@@ -45,8 +47,8 @@ and ICAO addresses are public ADS-B broadcast data (see the live page).
 
 ## Anomaly z-score (computed client-side)
 `z = (bad_ratio − mean) / max(std, BASELINE_STD_FLOOR)`, clamped to the color
-scale (`±anomaly_clip`). Baseline uses the window of days around each date — a
-retrospective-archive baseline, not a real-time alarm.
+scale (`±anomaly_clip`). There is one baseline per hex, from its most
+recent 28 qualifying days, and every date is judged against it, however old.
 
 ## ADS-B version note
 v0 aircraft (~3.8% of reports on the reference day, with a different NIC

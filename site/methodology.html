@@ -103,7 +103,7 @@
 
       <p>Other tools already map GPS interference, and <a href="https://gpsjam.org/" target="_blank" rel="noopener">GPSJam</a>'s daily maps go back to 14 February 2022. DeadReckoning was built around one question: how does today compare to what this place is normally like?</p>
 
-      <p>That comparison is the point of keeping an archive. For every cell on the map, DeadReckoning learns a baseline from its own recent history. On the anomaly layer, each new day is measured against that baseline, so a region that is always degraded is marked as degraded but not unusual, while a sudden jump in a place that is usually clean stands out sharply, even when the raw numbers are modest. Interference means something different depending on where it happens, and only a record over time separates a place that is chronically noisy from one that just changed.</p>
+      <p>That comparison is the point of keeping an archive. For every cell on the map, DeadReckoning learns a baseline from its own recent history. On the anomaly layer, each day is measured against that baseline, so a region that is always degraded is marked as degraded but not unusual, while a sudden jump in a place that is usually clean stands out sharply, even when the raw numbers are modest. Interference means something different depending on where it happens, and only a record over time separates a place that is chronically noisy from one that just changed.</p>
 
       <p>A record with context also prevents a basic error of reading. Heavy interference over a military test range in the American Southwest could be a scheduled exercise, published in advance. Over a contested border, it could be something else. The map attaches the context that is publicly known to each region and its events, so you can check it before deciding what a reading means.</p>
 
@@ -219,7 +219,8 @@
       reading: <strong>quiet</strong> (watched, calm), <strong>degraded</strong>
       (the signal), <strong>hatched</strong> (too few aircraft to judge). A cell
       counts as quiet only if fewer than 1 in 10 of its aircraft reported degraded
-      GPS. On the anomaly layer, cells above that line that are not unusual for
+      GPS. The limit comes from the highest cell in the central US quiet control area
+      on one day (0.098, 13 July 2026), so quiet does not mean zero. On the anomaly layer, cells above that line that are not unusual for
       their place are drawn in grey, never as quiet.</p>
 
       <h3>The sensor-desert paradox</h3>
@@ -311,14 +312,14 @@
 
       <h3>Baselines &amp; anomaly</h3>
       <p>Chronic zones are interesting; <em>change</em> is more interesting. For each
-      hex we compute a rolling baseline (mean and standard deviation of
-      <code>bad_ratio</code> over up to 28 qualifying days) and express each day as a
-      z-score: how many standard deviations above its own normal the hex sits. The
-      default map view is this anomaly score; a toggle shows the raw ratio. A hex
-      needs at least 7 qualifying days of history before it earns a baseline, so
-      early in the archive many hexes show raw values only. The baseline uses the
-      window of available days around each date, which suits a retrospective archive
-      rather than a real-time alarm.</p>
+      hex we compute one baseline (mean and standard deviation of
+      <code>bad_ratio</code> over its most recent 28 qualifying days) and express each day as a
+      z-score: how many standard deviations above that normal the hex sits. The
+      default map view shows the raw ratio; a toggle shows this anomaly score. A hex
+      needs at least 7 qualifying days of history before it earns a baseline, and rarely
+      crossed cells have none. Every date is judged against each cell's most recent
+      28-day normal, so an old day is compared with recent days, not with its own
+      time. The map says so on those days.</p>
 
       <h3>What this instrument cannot see</h3>
       <ul>
