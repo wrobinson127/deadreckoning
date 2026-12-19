@@ -13,11 +13,11 @@ own commit, and both versions' results are reported.
 > was merged. The separate commits are kept in the pull request,
 > <https://github.com/wrobinson127/deadreckoning/pull/50/commits>: `75e1010`
 > registers the bar (2026-11-18 15:26:29 -0500) and `65440dd` adds the result
-> (15:32:14 -0500). To run the same check:
+> (15:32:14 -0500). To list both, newest first:
 >
 > ```
 > git fetch origin refs/pull/50/head
-> git log --diff-filter=M -S "REGISTERED 2026-11-18" FETCH_HEAD -- docs/EASA_STAGE3_REGISTRATION.md
+> git log --date=iso --format="%h %ad %s" FETCH_HEAD -- docs/EASA_STAGE3_REGISTRATION.md docs/EASA_STAGE3.md
 > ```
 
 Source of the bar: the hub research file, section 5 (Part b): "recall of at

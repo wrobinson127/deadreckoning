@@ -77,7 +77,8 @@ def main():
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{srv.server_address[1]}/index.html"
     with sync_playwright() as p:
-        b = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        # GitHub's runner does not allow Chromium's sandbox; everywhere else it is on.
+        b = p.chromium.launch(chromium_sandbox=not os.environ.get("CI"), args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
         for size, phone in (((1440, 900), False), ((390, 844), True)):
             at = f"@{size[0]}"
             ctx = b.new_context(viewport={"width": size[0], "height": size[1]}, has_touch=phone, is_mobile=phone)
@@ -117,8 +118,16 @@ def main():
             pg.wait_for_timeout(500)
             line, drawn = pg.evaluate(LINE), pg.evaluate(DRAWN)
             check(f"a change of view does not bring a failed day back {at}", drawn == 0 and line[1].startswith("no data loaded"), [line, drawn])
-            # a day that is slow, then arrives
             held = []
+            # a day left behind that fails late must not clear the day now shown
+            pg.route("**/daily/2026-12-08*", lambda r: held.append(r))
+            go(pg, "2026-12-08")
+            go(pg, newest)
+            held.pop().abort()
+            pg.wait_for_timeout(700)
+            line, drawn = pg.evaluate(LINE), pg.evaluate(DRAWN)
+            check(f"a late failure leaves the next day alone {at}", drawn > 100 and line[0] == newest and "hotspot" in line[1], [line, drawn])
+            # a day that is slow, then arrives
             pg.route("**/daily/2026-12-09*", lambda r: held.append(r))
             go(pg, newest)
             check(f"the next good day is drawn again {at}", pg.evaluate(DRAWN) > 100 and "hotspot" in pg.evaluate(LINE)[1], pg.evaluate(LINE))
