@@ -777,7 +777,7 @@ figure.chart .src { display: block; margin-top: 4px; font-size: 12px; color: var
 #app.map-page .byline { color: var(--ink-dim); }
 
 /* ---- what this is, and the check behind it ---- */
-#app.map-page .tagline { display: inline; margin-left: 6px; font-size: 13px; color: var(--ink); letter-spacing: 0; }
+#app.map-page .tagline { display: inline; margin: 0 0 0 6px; font-size: 13px; font-weight: 400; color: var(--ink); letter-spacing: 0; }
 #app.map-page .tagline { white-space: nowrap; }
 .check { position: relative; display: flex; }
 .check-btn { border: 0; background: none; padding: 4px 0; cursor: pointer; font: 400 13px/1.3 var(--sans); color: var(--ink-dim);
