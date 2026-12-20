@@ -20,6 +20,7 @@ import os
 import re
 import sys
 import threading
+import time
 
 from playwright.sync_api import sync_playwright
 
@@ -88,8 +89,13 @@ PLACE = """() => [...document.querySelectorAll("#ticks .tick, #trendSvg, #trendS
 
 
 def go(pg, day, wait=True):
-    pg.evaluate("""async (d) => { const days = (await (await fetch("data/manifest.json")).json()).days, s = document.getElementById("slider");
-      s.value = days.indexOf(d); s.dispatchEvent(new Event("input", { bubbles: true })); }""", day)
+    try:
+        pg.evaluate("""async (d) => { const days = (await (await fetch("data/manifest.json")).json()).days, s = document.getElementById("slider");
+          s.value = days.indexOf(d); s.dispatchEvent(new Event("input", { bubbles: true })); }""", day)
+    except Exception:
+        pg.wait_for_timeout(3000)   # let the page's own story arrive first
+        print("NOTE the page broke off going to", day, "and is now at", pg.url)
+        raise
     if wait:
         pg.wait_for_timeout(1500)
 
@@ -124,7 +130,8 @@ def main():
             pg = ctx.new_page()
             pg.on("framenavigated", lambda f: print("NOTE the page went to", f.url))
             pg.on("crash", lambda _: print("NOTE the page crashed"))
-            pg.on("console", lambda m: print("NOTE console:", m.text[:200]) if m.type in ("error", "warning") and "Context" in m.text else None)
+            pg.on("request", lambda r: print("NOTE the page asks for", r.url, time.strftime("%X")) if r.is_navigation_request() else None)
+            pg.on("console", lambda m: print("NOTE console:", m.text[:200]) if m.type in ("error", "warning") and "GL Driver" not in m.text else None)
             opened(pg, url)
             pg.wait_for_timeout(1500)
             newest = pg.inner_text("#mapDate")
