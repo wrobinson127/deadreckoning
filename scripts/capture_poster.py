@@ -90,7 +90,7 @@ def main() -> int:
             " return l && l.classList.contains('hide'); })()", timeout=90000)
         # Frame the Baltic bloom (default mode is already Degraded%).
         page.evaluate(
-            "([c, z]) => window.__drMap.jumpTo({ center: c, zoom: z })",
+            "([c, z]) => window.__drMap.jumpTo({ center: c, zoom: z, padding: { top: 0, bottom: 0, left: 0, right: 0 } })",
             [BALTIC_CENTER, BALTIC_ZOOM],
         )
         # Let tiles + hex fills settle, then confirm the map is idle.

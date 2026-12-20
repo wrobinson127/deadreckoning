@@ -6,9 +6,13 @@ on:
   pull_request:
     branches: ["**"]
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -21,3 +25,16 @@ jobs:
         run: python -m pytest pipeline/tests analysis/tests -q
       - name: Smoke-check pipeline imports & config invariants
         run: python -c "import pipeline.run_daily, pipeline.backfill, pipeline.baselines, pipeline.regions, pipeline.build_site_data; from pipeline import config as c; assert 0 <= c.NIC_DEGRADED_MAX <= 11"
+
+  # The map page in a real browser: quiet, failed days and the timeline.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: pip install playwright==1.61.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python scripts/check_map.py

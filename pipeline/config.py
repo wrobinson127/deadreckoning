@@ -78,6 +78,15 @@ def confidence_tier(n_aircraft: int) -> str:
 # or above this bad_ratio (a clear bloom, not corridor haze). Feeds data/trend.json.
 TREND_STRONG_RATIO = 0.5
 
+# --- Quiet and unusual (site) ------------------------------------------------
+# A measured cell is drawn as quiet only below this bad_ratio. 0.10 is one step
+# above the highest cell in the central US quiet control on the reference day
+# (0.098, docs/verification_report.md). Quiet does not mean zero.
+QUIET_MAX = 0.10
+# Anomaly view: below this z-score a degraded cell is drawn as degraded but not
+# unusual. Both reach the site through data/manifest.json.
+UNUSUAL_Z = 1.0
+
 # --- Baselines & anomaly -----------------------------------------------------
 # Rolling window (days) for per-hex baseline mean/std of bad_ratio.
 BASELINE_WINDOW_DAYS = 28

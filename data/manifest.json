@@ -1404,5 +1404,7 @@
   "confidence_high_min": 10,
   "bad_ratio_clip": 1.0,
   "anomaly_clip": 4.0,
+  "quiet_max": 0.1,
+  "unusual_z": 1.0,
   "attribution": "adsb.lol (ODbL 1.0)"
 }

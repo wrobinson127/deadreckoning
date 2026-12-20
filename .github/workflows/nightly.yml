@@ -124,6 +124,8 @@ jobs:
           rm -f public/writeup.html public/js/writeup.js
           cp -r data public/data
           cp -r content public/content
+          # script and style addresses carry the build, so a cached page never runs a newer app.js
+          python scripts/stamp_assets.py public
           # still picture of the latest day for visitors without WebGL; a failure
           # here only drops the picture (the page then shows its message alone)
           PYTHONPATH=. python scripts/render_static_day.py --out public/assets/static-day.png \

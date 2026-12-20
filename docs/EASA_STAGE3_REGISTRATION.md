@@ -8,6 +8,18 @@ No agreement, rank or overlap figure was computed on any data before that
 commit. If anything below changes after results are seen, the change gets its
 own commit, and both versions' results are reported.
 
+> **Note added 2026-12-19, not part of the registered text.** The command above
+> returns nothing on `main`, because PR #50 was squashed into one commit when it
+> was merged. The separate commits are kept in the pull request,
+> <https://github.com/wrobinson127/deadreckoning/pull/50/commits>: `75e1010`
+> registers the bar (2026-11-18 15:26:29 -0500) and `65440dd` adds the result
+> (15:32:14 -0500). To list both, newest first:
+>
+> ```
+> git fetch origin refs/pull/50/head
+> git log --date=iso --format="%h %ad %s" FETCH_HEAD -- docs/EASA_STAGE3_REGISTRATION.md docs/EASA_STAGE3.md
+> ```
+
 Source of the bar: the hub research file, section 5 (Part b): "recall of at
 least 0.7 on EASA's top 20 in FIRs where DeadReckoning has high-confidence
 coverage". This draft fixes every term that sentence leaves open.

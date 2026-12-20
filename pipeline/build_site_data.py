@@ -35,6 +35,8 @@ def build_manifest() -> dict:
         # z sits near ~2.5, so a 4-sigma clip spends the ramp where the data is
         # (6 wasted the top half and made the anomaly view read as near-empty).
         "anomaly_clip": 4.0,
+        "quiet_max": C.QUIET_MAX,
+        "unusual_z": C.UNUSUAL_Z,
         "attribution": "adsb.lol (ODbL 1.0)",
     }
 
