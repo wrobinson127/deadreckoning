@@ -77,6 +77,23 @@ def go(pg, day, wait=True):
         pg.wait_for_timeout(1500)
 
 
+def settled(pg):
+    """The day asked for has finished loading, however slow the machine is."""
+    pg.wait_for_function("() => !document.querySelector('.trend-head').innerText.trim().startsWith('loading')", timeout=60000)
+
+
+def opened(pg, url):
+    """Open the map. A slow machine gets a second try; the first try's message is printed."""
+    for last in (False, True):
+        pg.goto(url)
+        try:
+            return pg.wait_for_selector("#loader.hide", state="attached", timeout=90000)
+        except Exception:
+            print("NOTE the map did not open in 90 s:", pg.evaluate("document.querySelector('#loader .msg').textContent"))
+            if last:
+                raise
+
+
 def main():
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Handler))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -88,8 +105,7 @@ def main():
             at = f"@{size[0]}"
             ctx = b.new_context(viewport={"width": size[0], "height": size[1]}, has_touch=phone, is_mobile=phone)
             pg = ctx.new_page()
-            pg.goto(url)
-            pg.wait_for_selector("#loader.hide", state="attached", timeout=90000)
+            opened(pg, url)
             pg.wait_for_timeout(1500)
             newest = pg.inner_text("#mapDate")
 
@@ -112,6 +128,7 @@ def main():
             said = {}
             for d in (every[edge - 1], every[edge], "2024-06-01"):
                 go(pg, d)
+                settled(pg)
                 said[d] = pg.is_visible("#oldNote") and pg.inner_text("#oldNote") or ""
             check(f"a day older than the normals says so {at}",
                   list(said.values()) == [f"{every[edge - 1]} is judged against this area's latest readings, not its own time.", "",
@@ -148,12 +165,14 @@ def main():
             # a day that is slow, then arrives
             pg.route("**/daily/2026-12-09*", lambda r: held.append(r))
             go(pg, newest)
+            settled(pg)
             check(f"the next good day is drawn again {at}", pg.evaluate(DRAWN) > 100 and "hotspot" in pg.evaluate(LINE)[1], pg.evaluate(LINE))
             go(pg, "2026-12-09")
             line, drawn = pg.evaluate(LINE), pg.evaluate(DRAWN)
             check(f"a slow day does not keep the last day's cells {at}", line[1] == "loading 2026-12-09" and drawn == 0, [line, drawn])
             held[0].continue_()
             pg.wait_for_timeout(1500)
+            settled(pg)
             check(f"a slow day is drawn when it arrives {at}", pg.evaluate(DRAWN) > 100 and "hotspot" in pg.evaluate(LINE)[1], pg.evaluate(LINE))
 
             # the timeline, open, at counts of 0, 1, 2 and 3 digits and on a failed day
