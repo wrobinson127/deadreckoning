@@ -1407,5 +1407,8 @@
   "anomaly_clip": 4.0,
   "quiet_max": 0.1,
   "unusual_z": 1.0,
+  "baseline_window_days": 28,
+  "baseline_min_days": 7,
+  "baseline_max_age_days": 60,
   "attribution": "adsb.lol (ODbL 1.0)"
 }

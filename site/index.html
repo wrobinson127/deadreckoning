@@ -171,7 +171,7 @@
         <span class="ramp raw" id="legendRamp"></span>
         <span class="key-end" id="legHi">100%</span>
       </div>
-      <button type="button" class="swatch-row means" id="steadyRow" hidden data-means="Degraded, not flagged as unusual: at least 1 in 10 aircraft reported degraded GPS, which is close to or below this cell's most recent 28-day normal, or there are too few days to tell."><span class="swatch steady"></span>
+      <button type="button" class="swatch-row means" id="steadyRow" hidden data-means="GPS is bad here, but no worse than it has been lately. Or there isn't enough recent history to compare."><span class="swatch steady"></span>
         <span>degraded, not flagged<span class="key-more"> as unusual</span></span></button>
       <button type="button" class="swatch-row means" data-means="Watched and quiet: enough aircraft seen, and fewer than 1 in 10 reported degraded GPS."><span class="swatch quiet"></span>
         <span>watched &amp; quiet</span></button>
@@ -182,7 +182,7 @@
       <button type="button" class="swatch-row key-more means" data-means="Dashed outline: airspace that is closed, widely avoided, or a known GPS testing range. Few aircraft are seen in the closed and avoided areas."><span class="swatch outlined"></span>
         <span>airspace closed, avoided or a GPS testing range</span></button>
       <p class="legend-cap" id="legendCap" aria-live="polite"></p>
-      <p class="old-note" id="oldNote" hidden></p>
+      <p class="day-note" id="dayNote" hidden></p>
     </div>
     <div class="tl">
       <button class="collapse-btn" data-collapse data-label="timeline" aria-label="timeline" aria-expanded="true"></button>
@@ -207,6 +207,7 @@
       <div class="tl-meta">
         <button type="button" class="scrub-meta means" id="scrubMeta"
           data-means="Each cell is a hexagon of about 1,770 km² that had at least one aircraft this UTC day. High-confidence means 10 or more aircraft."></button>
+        <span class="checks" id="checks" hidden></span>
         <span class="trend-coverage" id="trendCoverage"></span>
       </div>
     </div>

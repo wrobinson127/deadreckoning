@@ -26,7 +26,7 @@ matplotlib.use("Agg")
 import matplotlib.dates as mdates  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 
-from pipeline import config as C, dailyio  # noqa: E402
+from pipeline import baselines, config as C, dailyio  # noqa: E402
 from pipeline.paths import repo_path  # noqa: E402
 
 # ---- output locations -------------------------------------------------------
@@ -95,23 +95,15 @@ def load_events():
     return d.get("events", [])
 
 
-def rolling_baseline(ratio, window):
-    """Trailing per-day baseline mean/std over the `window` days ending on, and
-    including, the day itself; None until BASELINE_MIN_DAYS of them have values.
-    Null (no-coverage) days are skipped inside the window. This is not the map's
-    rule: the map judges every date against one baseline per hex, from its most
-    recent qualifying days (pipeline/baselines.py)."""
-    mean, sd = [], []
-    for i in range(len(ratio)):
-        w = [x for x in ratio[max(0, i - window + 1): i + 1] if x is not None]
-        if len(w) >= C.BASELINE_MIN_DAYS:
-            m = stats.fmean(w)
-            mean.append(m)
-            sd.append(stats.pstdev(w) if len(w) > 1 else 0.0)
-        else:
-            mean.append(None)
-            sd.append(None)
-    return mean, sd
+def region_normals(dates, ratio):
+    """Each day's normal (mean, std) by the map's own rule, from the days before
+    it (pipeline/baselines.py); None where there are too few. A day with no
+    coverage has no ratio, so it never counts towards a normal."""
+    num = [baselines.day_number(d) for d in dates]
+    have = [(n, r) for n, r in zip(num, ratio) if r is not None]
+    days, values = [n for n, _ in have], [r for _, r in have]
+    normals = [baselines.normal_before(days, values, n) for n in num]
+    return [n and n[0] for n in normals], [n and n[1] for n in normals]
 
 
 # ---- per-region statistics --------------------------------------------------
@@ -123,7 +115,7 @@ def region_stats(regions, events):
     rows = {}
     for rid, r in regions.items():
         ratio, dates = r["ratio"], r["dates"]
-        base_m, base_s = rolling_baseline(ratio, C.BASELINE_WINDOW_DAYS)
+        base_m, base_s = region_normals(dates, ratio)
         valid = [(i, ratio[i]) for i in range(len(ratio)) if ratio[i] is not None]
         if not valid:
             continue
@@ -136,8 +128,7 @@ def region_stats(regions, events):
             if base_m[i] is None or ratio[i] is None:
                 continue
             judged += 1
-            sd = max(base_s[i], C.BASELINE_STD_FLOOR)
-            z = (ratio[i] - base_m[i]) / sd
+            z = baselines.score(ratio[i], (base_m[i], base_s[i]))
             peak_z = z if peak_z is None else max(peak_z, z)
             if ratio[i] > base_m[i] + base_s[i]:
                 breaches += 1
@@ -189,7 +180,7 @@ def classify(rows):
 def chart_region_panel(rid, regions, stats_rows, ev_by_region):
     r, srow = regions[rid], stats_rows[rid]
     xs = [_d(x) for x in r["dates"]]
-    base_m, base_s = rolling_baseline(r["ratio"], C.BASELINE_WINDOW_DAYS)
+    base_m, base_s = region_normals(r["dates"], r["ratio"])
     fig, ax = plt.subplots(figsize=(8.5, 3.1))
     # baseline band (only where defined)
     bx = [xs[i] for i in range(len(xs)) if base_m[i] is not None]
@@ -197,7 +188,7 @@ def chart_region_panel(rid, regions, stats_rows, ev_by_region):
     hi = [base_m[i] + base_s[i] for i in range(len(xs)) if base_m[i] is not None]
     bm = [base_m[i] for i in range(len(xs)) if base_m[i] is not None]
     if bx:
-        ax.fill_between(bx, lo, hi, color=BAND, alpha=0.28, linewidth=0, label="28-day baseline ±1σ")
+        ax.fill_between(bx, lo, hi, color=BAND, alpha=0.28, linewidth=0, label="normal from the days before, ±1σ")
         ax.plot(bx, bm, color=BAND, lw=1.0, alpha=0.8)
     ratio_plot = [x if x is not None else float("nan") for x in r["ratio"]]
     ax.plot(xs, ratio_plot, color=SIGNAL, lw=1.7, label="degraded ratio (daily mean)")
@@ -214,7 +205,7 @@ def chart_region_panel(rid, regions, stats_rows, ev_by_region):
     ax.set_ylabel("degraded ratio")
     ax.xaxis.set_major_locator(mdates.AutoDateLocator())
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%b %d"))
-    ax.set_title(f"{srow['name']}: daily degraded ratio with 28-day baseline",
+    ax.set_title(f"{srow['name']}: daily degraded ratio and its normal",
                  color=INK, fontsize=12.5, loc="left")
     leg = ax.legend(loc="upper right", fontsize=9, framealpha=0.0, labelcolor=INK_DIM)
     for t in leg.get_texts():
@@ -228,7 +219,7 @@ def chart_ranking(stats_rows):
     zs = [v["peak_anomaly_z"] or 0 for _, v in items]
     fig, ax = plt.subplots(figsize=(8.5, 4.2))
     ax.barh(names, zs, color=SIGNAL, alpha=0.85, height=0.62)
-    ax.set_xlabel("peak anomaly (σ above the region's own 28-day baseline)")
+    ax.set_xlabel("peak anomaly (σ above the region's own normal)")
     ax.set_title("Regions ranked by peak anomaly over the archive window",
                  color=INK, fontsize=12.5, loc="left")
     ax.grid(axis="y", alpha=0)

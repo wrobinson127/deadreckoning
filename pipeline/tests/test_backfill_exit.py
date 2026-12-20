@@ -31,7 +31,7 @@ def _stub(monkeypatch, tmp_path, free_gb=100.0, summary=None, present=()):
         return summary or {"day": day, "hexes": 3, "bytes": 9, "written": True}
 
     monkeypatch.setattr(bf, "process_day", fake_process)
-    for mod, fn in ((bf.baselines, "write_baselines"), (bf.regions, "build_region_series"),
+    for mod, fn in ((bf.baselines, "write_scores"), (bf.regions, "build_region_series"),
                     (bf.build_site_data, "build_all")):
         monkeypatch.setattr(mod, fn, lambda: None)
     return seen

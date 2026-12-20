@@ -10,11 +10,13 @@
   2. A day that fails to load, or is slow, leaves no other day's cells or count
      under its date, and the line by the date says so.
   3. The curve and the event pins stay put whatever the day's count.
-  4. In the anomaly view, a day older than the normals it is judged by says so.
+  4. In the anomaly view, each cell is drawn by its own score for that day, and a
+     day with no scores, or only some, says so and flags nothing it cannot score.
   5. A request that stalls ends in a map or a message, never an endless loader.
 """
 import functools
 import http.server
+import json
 import os
 import re
 import sys
@@ -24,7 +26,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from pipeline.config import BASELINE_WINDOW_DAYS, QUIET_MAX  # noqa: E402
+from pipeline.config import QUIET_MAX, UNUSUAL_Z  # noqa: E402
 
 JS = open(os.path.join(ROOT, "site", "js", "app.js"), encoding="utf-8").read()
 DEGRADED_OP = float(re.search(r"const DEGRADED_OP = ([0-9.]+);", JS).group(1))
@@ -35,6 +37,9 @@ def check(name, ok, detail=""):
     print(("PASS " if ok else "FAIL ") + name + ("" if ok else f" | {detail}"))
     if not ok:
         BAD.append(name)
+
+DAYS = json.load(open(os.path.join(ROOT, "data", "manifest.json"), encoding="utf-8"))["days"]
+CHECKS = sum(d["measured"] for d in json.load(open(os.path.join(ROOT, "data", "trend.json"), encoding="utf-8"))["series"])
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -62,6 +67,22 @@ CELLS = """async ([quietMax]) => {
   out.carpet = JSON.stringify(__drMap.getPaintProperty("hex-quiet", "fill-opacity"));
   return out;
 }"""
+# the degraded cells as drawn, against the day's score file
+SCORED = """async ([quietMax, unusual]) => {
+  const day = document.getElementById("mapDate").textContent;
+  const get = async (u) => { const r = await fetch(u); return JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).text()); };
+  const recs = await get(`data/daily/${day}.json.gz`), z = await get(`data/scores/${day}.json.gz`).then((s) => s.z, () => []);
+  const out = { flagged: 0, grey: 0, greened: 0, wrong: 0, noScore: 0 };
+  recs.forEach((c, i) => {
+    if (c.n_aircraft < 5 || c.bad_ratio < quietMax) return;
+    const s = __drMap.getFeatureState({ source: "hexes", id: c.hex }), grey = s.op === 0.5 && !s.ex && ["#9a8f82", "#857b70"].includes(s.c);
+    out[grey ? "grey" : "flagged"]++;
+    if (s.q) out.greened++;
+    if (z[i] == null) out.noScore++;
+    if (grey === (z[i] != null && z[i] >= 10 * unusual)) out.wrong++;
+  });
+  return out;
+}"""
 KEY = """() => [...document.querySelectorAll("#legend .means")].filter((e) => e.offsetParent).map((e) => e.innerText.trim())"""
 DRAWN = """() => __drMap.querySourceFeatures("hexes").filter((f) => {
   const s = __drMap.getFeatureState({ source: "hexes", id: f.properties.h }); return s.k === "val" || s.k === "insuf" || s.q === 1; }).length"""
@@ -70,11 +91,26 @@ LINE = """() => { const e = document.querySelector(".trend-head"), r = e.getBoun
 PLACE = """() => [...document.querySelectorAll("#ticks .tick, #trendSvg, #trendSvg .peak-dot")].map((e) => Math.round(e.getBoundingClientRect().left * 10) / 10)"""
 
 
+def ask(pg, js, arg=None):
+    """Evaluate an async function. Chromium may garbage-collect a promise that only
+    the debugger is waiting on, and Playwright then blames a navigation that never
+    happened ("Promise was collected"), so the page holds on to it."""
+    return pg.evaluate(f"(arg) => (window.__asked = ({js})(arg))", arg)
+
+
 def go(pg, day, wait=True):
-    pg.evaluate("""async (d) => { const days = (await (await fetch("data/manifest.json")).json()).days, s = document.getElementById("slider");
-      s.value = days.indexOf(d); s.dispatchEvent(new Event("input", { bubbles: true })); }""", day)
+    pg.evaluate("""(i) => { const s = document.getElementById("slider"); s.value = i; s.dispatchEvent(new Event("input", { bubbles: true })); }""", DAYS.index(day))
     if wait:
         pg.wait_for_timeout(1500)
+
+
+def hang_once(asked, answer):
+    """A route that never answers its first request, and gives the rest to answer."""
+    def route(r):
+        asked.append(r)
+        if len(asked) > 1:
+            answer(r)
+    return route
 
 
 def settled(pg):
@@ -109,10 +145,10 @@ def main():
             pg.wait_for_timeout(1500)
             newest = pg.inner_text("#mapDate")
 
-            for mode, title in (("raw", "Aircraft with degraded GPS"), ("anomaly", "Anomaly vs baseline"), ("coverage", "Aircraft per cell")):
+            for mode, title in (("raw", "Aircraft with degraded GPS"), ("anomaly", "Anomaly vs normal"), ("coverage", "Aircraft per cell")):
                 pg.evaluate("m => document.querySelector(`[data-mode=${m}]`).click()", mode)
                 pg.wait_for_timeout(700)
-                c = pg.evaluate(CELLS, [QUIET_MAX])
+                c = ask(pg, CELLS, [QUIET_MAX])
                 check(f"{mode}: no degraded cell is drawn as quiet {at}", c["degraded"] > 100 and c["greened"] == 0 and '"q"' in c["carpet"], c)
                 check(f"{mode}: no degraded cell fades out {at}", c["faint"] >= DEGRADED_OP, c)
                 check(f"{mode}: every quiet cell keeps its carpet {at}", c["bare"] == 0, c)
@@ -121,22 +157,98 @@ def main():
                 check(f"{mode}: the key on screen names the view and its cells {at}",
                       has(title) and has("too few aircraft") and has("no aircraft seen")
                       and has("watched & quiet") == (mode != "coverage") and has("degraded, not flagged") == (mode == "anomaly"), key)
-            # one normal per cell, from its latest readings: older days say so
-            every = pg.evaluate("async () => (await (await fetch('data/manifest.json')).json()).days")
-            edge = len(every) - BASELINE_WINDOW_DAYS
+            # each day by its own scores; the first days have none, the next few weeks some
             pg.evaluate("document.querySelector('[data-mode=anomaly]').click()")
-            said = {}
-            for d in (every[edge - 1], every[edge], "2024-06-01"):
+            note = lambda: pg.is_visible("#dayNote") and pg.inner_text("#dayNote") or ""
+            for d, says in (("2024-06-01", ""), (newest, ""), ("2023-02-20", "The archive holds 4 earlier days; no measured cell has enough to tell."), ("2023-02-23", "The archive holds 7 earlier days; 44% of measured cells do not have enough to tell.")):
                 go(pg, d)
                 settled(pg)
-                said[d] = pg.is_visible("#oldNote") and pg.inner_text("#oldNote") or ""
-            check(f"a day older than the normals says so {at}",
-                  list(said.values()) == [f"{every[edge - 1]} is judged against this area's latest readings, not its own time.", "",
-                                          "2024-06-01 is judged against this area's latest readings, not its own time."], said)
+                s = ask(pg, SCORED, [QUIET_MAX, UNUSUAL_Z])
+                check(f"{d} is drawn by its own scores {at}", s["wrong"] == 0 and (s["flagged"] > 50) == (d > "2023-03") and s["grey"] > 0, s)
+                check(f"{d}: the line about its normals {at}", note() == says, note())
+            # leaving the anomaly view while a new day's scores stall draws the plain view at once
+            pg.route("**/scores/2024-06-06*", lambda r: None)
+            go(pg, "2024-06-06")
+            waiting = pg.evaluate(LINE)[1]
+            for mode in ("raw", "coverage"):
+                pg.evaluate("m => document.querySelector(`[data-mode=${m}]`).click()", mode)
+                pg.wait_for_timeout(700)
+                line, drawn = pg.evaluate(LINE), pg.evaluate(DRAWN)
+                check(f"{mode}: scores that stall do not hold up the plain view {at}",
+                      waiting == "loading 2024-06-06" and "hotspot" in line[1] and drawn > 100 and pg.is_visible("#legend .swatch.nocell"), [waiting, line, drawn])
+            pg.evaluate("document.querySelector('[data-mode=anomaly]').click()")
+            # a score file that is missing, or was made from another version of the day
+            other = open(os.path.join(ROOT, "data", "scores", "2024-05-01.json.gz"), "rb").read()
+            for d, how in (("2024-06-03", lambda r: r.abort()), ("2024-06-04", lambda r: r.fulfill(body=other))):
+                pg.route(f"**/scores/{d}*", how)
+                go(pg, d)
+                settled(pg)
+                s = ask(pg, SCORED, [QUIET_MAX, UNUSUAL_Z])
+                check(f"a day without its scores says so and flags nothing {at}",
+                      note() == f"no comparison loaded for {d}" and s["flagged"] == 0 and s["greened"] == 0 and s["grey"] > 100, [note(), s])
             pg.evaluate("document.querySelector('[data-mode=raw]').click()")
-            check(f"the degraded view needs no such line {at}", not pg.is_visible("#oldNote"))
+            check(f"the degraded view needs no such line {at}", note() == "")
+            # switching to the view while the day's scores stall
+            pg.route("**/scores/2024-06-05*", lambda r: None)
+            go(pg, "2024-06-05")
+            settled(pg)
+            pg.evaluate("document.querySelector('[data-mode=anomaly]').click()")
+            for says in ("loading comparison for 2024-06-05", "no comparison loaded for 2024-06-05"):
+                try:
+                    pg.wait_for_function("(t) => document.getElementById('dayNote').textContent === t", arg=says, timeout=20000)
+                except Exception:
+                    pass
+                check(f"scores that stall: {says} {at}", note() == says, note())
+            # a day left while its scores stall, then opened again: the line follows the
+            # second request, before and after the first one gives up at 10 s
+            view = lambda m: pg.evaluate("m => document.querySelector(`[data-mode=${m}]`).click()", m)
+            for d, answer, says in (("2024-07-01", lambda r: r.continue_(), ""), ("2024-07-02", lambda r: r.abort(), "no comparison loaded for 2024-07-02")):
+                view("raw")
+                go(pg, d)
+                settled(pg)
+                asked = []
+                pg.route(f"**/scores/{d}*", hang_once(asked, answer))
+                view("anomaly")
+                pg.wait_for_timeout(1000)
+                first = note()
+                go(pg, "2024-11-20")
+                go(pg, d)
+                settled(pg)
+                then = note()
+                pg.wait_for_timeout(9000)
+                check(f"a day opened again goes by its second request: {says or 'no line'} {at}",
+                      [first, then, note(), len(asked)] == [f"loading comparison for {d}", says, says, 2], [first, then, note(), len(asked)])
+            # an old day's late ending leaves the new day's loading line alone
+            held = []
+            view("raw")
+            for d in ("2024-07-03", "2024-07-04"):
+                pg.route(f"**/scores/{d}*", lambda r: held.append(r))
+                go(pg, d)
+                settled(pg)
+                view("anomaly")
+                pg.wait_for_timeout(100)
+                if len(held) == 1:
+                    view("raw")
+            held[0].abort()
+            pg.wait_for_timeout(1500)
+            check(f"an old day's late ending leaves the new day's line alone {at}", len(held) == 2 and note() == "loading comparison for 2024-07-04", [len(held), note()])
+            pg.evaluate("document.querySelector('[data-mode=raw]').click()")
             go(pg, newest)
 
+            # the count of checks: the data's own, whole, and clear of its neighbours
+            if phone:
+                check(f"the folded phone bar leaves the count of checks out {at}", not pg.is_visible("#checks"))
+                pg.locator("#scrubber [data-collapse]").click()
+            for w in ((390, 360, 320) if phone else (1440, 1100, 1024, 800)):
+                pg.set_viewport_size({"width": w, "height": size[1]})
+                pg.wait_for_timeout(400)
+                n, boxes = pg.inner_text("#checks"), pg.evaluate("""() => [...document.querySelectorAll(".tl-meta > *")].map((e) => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; })""")
+                apart = all(a[2] <= c[0] or c[2] <= a[0] or a[3] <= c[1] + 1 or c[3] <= a[1] + 1 for i, a in enumerate(boxes) for c in boxes[i + 1:])
+                check(f"the count of checks is the data's own and fits at {w} wide", n == f"{CHECKS / 1e6:.1f} million daily GPS checks since {DAYS[0][:4]}"
+                      and apart and len(boxes) == 3 and all(c[0] >= 0 and c[2] <= w and c[3] <= size[1] for c in boxes), [n, boxes])
+            pg.set_viewport_size({"width": size[0], "height": size[1]})
+            if phone:
+                pg.locator("#scrubber [data-collapse]").click()
             pg.locator("#trendLabel").click()
             check(f"the hotspot count gives its meaning when pressed {at}", pg.is_visible("#legendCap") and "at least half" in pg.inner_text("#legendCap"))
             pg.locator("#trendLabel").click()
@@ -178,7 +290,7 @@ def main():
             # the timeline, open, at counts of 0, 1, 2 and 3 digits and on a failed day
             if phone:
                 pg.locator("#scrubber [data-collapse]").click()
-            series = pg.evaluate("async () => (await (await fetch('data/trend.json')).json()).series.map((d) => [d.date, d.strong])")
+            series = ask(pg, "async () => (await (await fetch('data/trend.json')).json()).series.map((d) => [d.date, d.strong])")
             days = [next(d for d, n in reversed(series) if len(str(n)) == k and (k > 1 or n > 0)) for k in (1, 2, 3)] + ["2026-12-10"]
             seen = []
             for d in days:

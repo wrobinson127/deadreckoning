@@ -17,12 +17,12 @@ dominated by download bandwidth**, not compute.
 ## Tonight's scope (done)
 The **14 most recent days** (2026-06-30 … 2026-07-13), processed via
 `python -m pipeline.backfill 2026-06-30 2026-07-13`. This seeds enough history
-for per-hex baselines to begin forming (the baseline needs ≥7 qualifying days).
+for per-hex normals to begin forming (a normal needs ≥7 qualifying days).
 
 ## Planned expansion (runs later, on local hardware — NOT tonight)
 Ordered by analytic value:
 
-1. **Recent 90 days.** Establishes a full rolling-baseline window for every hex
+1. **Recent 90 days.** Establishes a full rolling window for every hex
    with coverage.
    - Storage: 90 × 3.36 MB ≈ **300 MB** uncompressed (≈ 22 MB gzipped).
    - Download: 90 × 3.96 GB ≈ **356 GB** transferred (raw parts deleted after
@@ -59,5 +59,5 @@ inflates each day client-side with the native `DecompressionStream` API.
 - **Actions does one day at a time** (the nightly job); **bulk runs locally**.
 - **Only aggregates are committed.** Raw parts are downloaded to a scratch dir
   and deleted immediately after each day.
-- Recompute of `baselines.json` + region series + site data happens once at the
+- Recompute of `data/scores/` + region series + site data happens once at the
   end of a backfill run (`backfill.py` derived step), not per day.

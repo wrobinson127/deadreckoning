@@ -50,8 +50,12 @@ def write_daily(day: str, records) -> str:
     embedded filename — the bytes stay a pure function of the input), then write
     the buffer atomically so a crash mid-write can't leave a truncated .gz.
     """
-    out = daily_path(day)
-    raw = orjson.dumps(records)
+    return write_gz(daily_path(day), records)
+
+
+def write_gz(out: str, data) -> str:
+    """Gzip any JSON value to ``out`` the same way (the score files use it too)."""
+    raw = orjson.dumps(data)
     buf = io.BytesIO()
     with gzip.GzipFile(fileobj=buf, mode="wb", compresslevel=C.GZIP_LEVEL, mtime=0) as gz:
         gz.write(raw)

@@ -91,11 +91,11 @@
     var pal = palette();
     fill(el, P.plot({
       width: W(el), height: 300, marginLeft: 60, marginRight: 16, style: chartStyle(pal),
-      x: { label: "per-hex degraded ratio" },   // full detail is in the figcaption; a longer axis label clips on narrow widths
-      y: { type: "log", domain: [0.9, maxc * 1.4], grid: true, label: "hex-days (log)" },
+      x: { label: "per-cell degraded ratio" },   // full detail is in the figcaption; a longer axis label clips on narrow widths
+      y: { type: "log", domain: [0.9, maxc * 1.4], grid: true, label: "cell-days (log)" },
       marks: [
         P.rectY(bins, { x1: "x0", x2: "x1", y1: 0.9, y2: "c", fill: pal.WARM, fillOpacity: 0.85, inset: 0.5,
-          title: function (d) { return d.x0 + "–" + d.x1 + "\n" + d.c.toLocaleString() + " hex-days"; }, tip: true }),
+          title: function (d) { return d.x0 + "–" + d.x1 + "\n" + d.c.toLocaleString() + " cell-days"; }, tip: true }),
         P.ruleY([0.9])
       ]
     }));
@@ -123,6 +123,15 @@
   }
 
   function renderPlots() { renderSensor(); renderDistribution(); }
+
+  // the same count the map shows, from the same file
+  fetch("data/trend.json").then(function (r) { return r.json(); }).then(function (t) {
+    var n = t.series.reduce(function (sum, d) { return sum + d.measured; }, 0);
+    if (!n) return;
+    document.getElementById("checksN").textContent =
+      (n / 1e6).toFixed(1) + " million daily GPS checks since " + t.series[0].date.slice(0, 4) + ".";
+    document.getElementById("checks").hidden = false;
+  }).catch(function (e) { console.error("count of checks not loaded", e); });
 
   (async function () {
     try {

@@ -24,8 +24,9 @@ quick reference:
 | `CONFIDENCE_HIGH_MIN` / `CONFIDENCE_MEDIUM_MIN` | 10 / 5 | ≥10 ⇒ high; 5–9 ⇒ medium; <5 ⇒ insufficient |
 | `QUIET_MAX` | 0.10 | a measured cell is quiet only below this ratio |
 | `UNUSUAL_Z` | 1.0 | anomaly view: degraded cells below this z are drawn grey |
-| `BASELINE_WINDOW_DAYS` | 28 | most recent qualifying days in the baseline |
-| `BASELINE_MIN_DAYS` | 7 | min qualifying days before a hex earns a baseline |
+| `BASELINE_WINDOW_DAYS` | 28 | at most this many qualifying days in a hex-day's normal, all before that day |
+| `BASELINE_MIN_DAYS` | 7 | fewer than this: no normal, no score |
+| `BASELINE_MAX_AGE_DAYS` | 60 | no day in the normal is further back than this |
 | `BASELINE_STD_FLOOR` | 0.02 | floor on std for z-scores (in `bad_ratio` units) |
 | `FLIGHTS_TOP_N` / `FLIGHTS_MIN_BAD_RATIO` | 10 / 0.5 | affected-flights cap and the hex ratio that earns the list |
 
@@ -45,10 +46,16 @@ to hexes that already render as interference, so the added artifact size stays
 small (~15%/day) and quiet/corridor hexes are byte-for-byte unchanged. Callsigns
 and ICAO addresses are public ADS-B broadcast data (see the live page).
 
-## Anomaly z-score (computed client-side)
+## Anomaly z-score (`data/scores/YYYY-MM-DD.json.gz`)
 `z = (bad_ratio − mean) / max(std, BASELINE_STD_FLOOR)`, clamped to the color
-scale (`±anomaly_clip`). There is one baseline per hex, from its most
-recent 28 qualifying days, and every date is judged against it, however old.
+scale (`±anomaly_clip`). The mean and std come from the hex's own
+qualifying days before that date, by the three limits above (`pipeline/baselines.py`,
+also used by `analysis/analyze.py`).
+
+Scores are stored in tenths, rounded down, in the order of that day's records in the
+daily file. Each score file carries a hash of the daily file it was made from; the map
+shows no comparison if they do not match. A new, re-run or removed day changes the normal
+of the 60 days after it, so those are scored again.
 
 ## ADS-B version note
 v0 aircraft (~3.8% of reports on the reference day, with a different NIC

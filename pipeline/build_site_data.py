@@ -6,7 +6,7 @@ Generate the browser-facing JSON the static site consumes:
   content/events.json    — events.yaml converted to JSON
 
 The frontend fetches only JSON (no YAML parser in the browser). regions.geojson
-is already JSON and is consumed directly. Run after dailies/baselines exist.
+is already JSON and is consumed directly. Run after the dailies exist.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from .paths import atomic_write_bytes, repo_path
 def build_manifest() -> dict:
     days = sorted(dailyio.day_of(p) for p in dailyio.daily_paths())
     # Global render hints: a robust upper clip for the raw bad_ratio color scale.
-    # (Anomaly z-scores are computed client-side from baselines.json.)
+    # (Anomaly scores come from data/scores/, pipeline/baselines.py.)
     return {
         "days": days,
         "n_days": len(days),
@@ -37,6 +37,9 @@ def build_manifest() -> dict:
         "anomaly_clip": 4.0,
         "quiet_max": C.QUIET_MAX,
         "unusual_z": C.UNUSUAL_Z,
+        "baseline_window_days": C.BASELINE_WINDOW_DAYS,
+        "baseline_min_days": C.BASELINE_MIN_DAYS,
+        "baseline_max_age_days": C.BASELINE_MAX_AGE_DAYS,
         "attribution": "adsb.lol (ODbL 1.0)",
     }
 
