@@ -16,11 +16,11 @@
 """
 import functools
 import http.server
+import json
 import os
 import re
 import sys
 import threading
-import time
 
 from playwright.sync_api import sync_playwright
 
@@ -37,6 +37,8 @@ def check(name, ok, detail=""):
     print(("PASS " if ok else "FAIL ") + name + ("" if ok else f" | {detail}"))
     if not ok:
         BAD.append(name)
+
+DAYS = json.load(open(os.path.join(ROOT, "data", "manifest.json"), encoding="utf-8"))["days"]
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -88,14 +90,15 @@ LINE = """() => { const e = document.querySelector(".trend-head"), r = e.getBoun
 PLACE = """() => [...document.querySelectorAll("#ticks .tick, #trendSvg, #trendSvg .peak-dot")].map((e) => Math.round(e.getBoundingClientRect().left * 10) / 10)"""
 
 
+def ask(pg, js, arg=None):
+    """Evaluate an async function. Chromium may garbage-collect a promise that only
+    the debugger is waiting on, and Playwright then blames a navigation that never
+    happened ("Promise was collected"), so the page holds on to it."""
+    return pg.evaluate(f"(arg) => (window.__asked = ({js})(arg))", arg)
+
+
 def go(pg, day, wait=True):
-    try:
-        pg.evaluate("""async (d) => { const days = (await (await fetch("data/manifest.json")).json()).days, s = document.getElementById("slider");
-          s.value = days.indexOf(d); s.dispatchEvent(new Event("input", { bubbles: true })); }""", day)
-    except Exception:
-        pg.wait_for_timeout(3000)   # let the page's own story arrive first
-        print("NOTE the page broke off going to", day, "and is now at", pg.url)
-        raise
+    pg.evaluate("""(i) => { const s = document.getElementById("slider"); s.value = i; s.dispatchEvent(new Event("input", { bubbles: true })); }""", DAYS.index(day))
     if wait:
         pg.wait_for_timeout(1500)
 
@@ -128,10 +131,6 @@ def main():
             at = f"@{size[0]}"
             ctx = b.new_context(viewport={"width": size[0], "height": size[1]}, has_touch=phone, is_mobile=phone)
             pg = ctx.new_page()
-            pg.on("framenavigated", lambda f: print("NOTE the page went to", f.url))
-            pg.on("crash", lambda _: print("NOTE the page crashed"))
-            pg.on("request", lambda r: print("NOTE the page asks for", r.url, time.strftime("%X")) if r.is_navigation_request() else None)
-            pg.on("console", lambda m: print("NOTE console:", m.text[:200]) if m.type in ("error", "warning") and "GL Driver" not in m.text else None)
             opened(pg, url)
             pg.wait_for_timeout(1500)
             newest = pg.inner_text("#mapDate")
@@ -139,7 +138,7 @@ def main():
             for mode, title in (("raw", "Aircraft with degraded GPS"), ("anomaly", "Anomaly vs normal"), ("coverage", "Aircraft per cell")):
                 pg.evaluate("m => document.querySelector(`[data-mode=${m}]`).click()", mode)
                 pg.wait_for_timeout(700)
-                c = pg.evaluate(CELLS, [QUIET_MAX])
+                c = ask(pg, CELLS, [QUIET_MAX])
                 check(f"{mode}: no degraded cell is drawn as quiet {at}", c["degraded"] > 100 and c["greened"] == 0 and '"q"' in c["carpet"], c)
                 check(f"{mode}: no degraded cell fades out {at}", c["faint"] >= DEGRADED_OP, c)
                 check(f"{mode}: every quiet cell keeps its carpet {at}", c["bare"] == 0, c)
@@ -154,7 +153,7 @@ def main():
             for d, says in (("2024-06-01", ""), (newest, ""), ("2023-02-20", "so no measured cell has enough earlier days"), ("2023-02-23", "% of measured cells do not have enough earlier days")):
                 go(pg, d)
                 settled(pg)
-                s = pg.evaluate(SCORED, [QUIET_MAX, UNUSUAL_Z])
+                s = ask(pg, SCORED, [QUIET_MAX, UNUSUAL_Z])
                 check(f"{d} is drawn by its own scores {at}", s["wrong"] == 0 and (s["flagged"] > 50) == (d > "2023-03") and s["grey"] > 0, s)
                 check(f"{d}: the line about its normals {at}", (says in note() and "2023-02-16" in note()) if says else note() == "", note())
             # a score file that is missing, or was made from another version of the day
@@ -163,7 +162,7 @@ def main():
                 pg.route(f"**/scores/{d}*", how)
                 go(pg, d)
                 settled(pg)
-                s = pg.evaluate(SCORED, [QUIET_MAX, UNUSUAL_Z])
+                s = ask(pg, SCORED, [QUIET_MAX, UNUSUAL_Z])
                 check(f"a day without its scores says so and flags nothing {at}",
                       note() == f"no comparison loaded for {d}" and s["flagged"] == 0 and s["greened"] == 0 and s["grey"] > 100, [note(), s])
             pg.evaluate("document.querySelector('[data-mode=raw]').click()")
@@ -223,7 +222,7 @@ def main():
             # the timeline, open, at counts of 0, 1, 2 and 3 digits and on a failed day
             if phone:
                 pg.locator("#scrubber [data-collapse]").click()
-            series = pg.evaluate("async () => (await (await fetch('data/trend.json')).json()).series.map((d) => [d.date, d.strong])")
+            series = ask(pg, "async () => (await (await fetch('data/trend.json')).json()).series.map((d) => [d.date, d.strong])")
             days = [next(d for d, n in reversed(series) if len(str(n)) == k and (k > 1 or n > 0)) for k in (1, 2, 3)] + ["2026-12-10"]
             seen = []
             for d in days:
