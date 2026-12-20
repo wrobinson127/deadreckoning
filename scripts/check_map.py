@@ -39,6 +39,7 @@ def check(name, ok, detail=""):
         BAD.append(name)
 
 DAYS = json.load(open(os.path.join(ROOT, "data", "manifest.json"), encoding="utf-8"))["days"]
+CHECKS = sum(d["measured"] for d in json.load(open(os.path.join(ROOT, "data", "trend.json"), encoding="utf-8"))["series"])
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -234,6 +235,20 @@ def main():
             pg.evaluate("document.querySelector('[data-mode=raw]').click()")
             go(pg, newest)
 
+            # the count of checks: the data's own, whole, and clear of its neighbours
+            if phone:
+                check(f"the folded phone bar leaves the count of checks out {at}", not pg.is_visible("#checks"))
+                pg.locator("#scrubber [data-collapse]").click()
+            for w in ((390, 360, 320) if phone else (1440, 1100, 1024, 800)):
+                pg.set_viewport_size({"width": w, "height": size[1]})
+                pg.wait_for_timeout(400)
+                n, boxes = pg.inner_text("#checks"), pg.evaluate("""() => [...document.querySelectorAll(".tl-meta > *")].map((e) => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; })""")
+                apart = all(a[2] <= c[0] or c[2] <= a[0] or a[3] <= c[1] + 1 or c[3] <= a[1] + 1 for i, a in enumerate(boxes) for c in boxes[i + 1:])
+                check(f"the count of checks is the data's own and fits at {w} wide", n == f"{CHECKS / 1e6:.1f} million daily GPS checks since {DAYS[0][:4]}"
+                      and apart and len(boxes) == 3 and all(c[0] >= 0 and c[2] <= w and c[3] <= size[1] for c in boxes), [n, boxes])
+            pg.set_viewport_size({"width": size[0], "height": size[1]})
+            if phone:
+                pg.locator("#scrubber [data-collapse]").click()
             pg.locator("#trendLabel").click()
             check(f"the hotspot count gives its meaning when pressed {at}", pg.is_visible("#legendCap") and "at least half" in pg.inner_text("#legendCap"))
             pg.locator("#trendLabel").click()

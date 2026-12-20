@@ -1607,6 +1607,12 @@
     // span, never hardcoded — it grows as the backfill deepens).
     el("trendCoverage").textContent =
       `Coverage: ${manifest.days[0]} → ${manifest.days.at(-1)} · ${n} days`;
+    // a check: one cell on one day, with at least the aircraft floor (data/trend.json)
+    const checks = state.trend.reduce((sum, d) => sum + d.measured, 0);
+    if (checks) {
+      el("checks").innerHTML = `<b>${(checks / 1e6).toFixed(1)} million</b> daily GPS checks since ${manifest.days[0].slice(0, 4)}`;
+      el("checks").hidden = false;
+    }
     wireTrend();
 
     // wire controls

@@ -124,6 +124,15 @@
 
   function renderPlots() { renderSensor(); renderDistribution(); }
 
+  // the same count the map shows, from the same file
+  fetch("data/trend.json").then(function (r) { return r.json(); }).then(function (t) {
+    var n = t.series.reduce(function (sum, d) { return sum + d.measured; }, 0);
+    if (!n) return;
+    document.getElementById("checksN").textContent =
+      (n / 1e6).toFixed(1) + " million daily GPS checks since " + t.series[0].date.slice(0, 4) + ".";
+    document.getElementById("checks").hidden = false;
+  }).catch(function (e) { console.error("count of checks not loaded", e); });
+
   (async function () {
     try {
       stats = await (await fetch("assets/analysis/stats.json")).json();

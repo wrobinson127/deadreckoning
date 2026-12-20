@@ -909,6 +909,9 @@ input.slider::-moz-range-thumb { height: 112px; opacity: 0; }
 .tick.event.approx::before { opacity: .55; }
 .tl-meta { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 20px; margin-top: 6px; }
 .tl-meta span, .tl-meta .means { font-family: var(--mono); font-size: 11px; color: var(--ink-faint); }
+.tl-meta .checks { color: var(--ink-dim); }
+.tl-meta .checks b { color: var(--ink); }
+@media (max-width: 1080px) { .tl-meta { flex-wrap: wrap; gap: 0 20px; } }
 .tl-meta .means:hover, .tl-meta .means[aria-expanded="true"] { color: var(--phosphor); }
 .date-picker { top: auto; transform: none; }
 /* fold: the curve goes, the key, date and play stay */

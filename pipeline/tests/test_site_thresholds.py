@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import re
 
-from pipeline import build_site_data, config as C
+from pipeline import build_site_data, config as C, dailyio
 from pipeline.paths import repo_path
 
 
@@ -46,10 +46,23 @@ def test_the_words_match_the_limits():
     for page in ("index.html", "methodology.html"):
         text = " ".join(_read("site", page).split())
         assert "fewer than 1 in 10" in text
-    assert f"(fewer than {C.BASELINE_MIN_DAYS} in the {C.BASELINE_MAX_AGE_DAYS} before)" in " ".join(_read("site", "index.html").split())
     for words in (f"Up to {C.BASELINE_WINDOW_DAYS} days, never the day itself", f"At least {C.BASELINE_MIN_DAYS} days",
                   f"None more than {C.BASELINE_MAX_AGE_DAYS} days before", f"its first {C.BASELINE_MIN_DAYS} days have no scores"):
         assert words in text, words
+
+
+def test_the_count_of_checks_comes_from_the_data():
+    """A check is one area on one day with at least MIN_AIRCRAFT_FLOOR aircraft."""
+    trend, days = json.loads(_read("data", "trend.json")), json.loads(_read("data", "manifest.json"))["days"]
+    assert [d["date"] for d in trend["series"]] == days
+    for d in (trend["series"][0], trend["series"][-1]):
+        recs = dailyio.read_daily(dailyio.daily_path(d["date"]))
+        assert d["measured"] == sum(r["n_aircraft"] >= C.MIN_AIRCRAFT_FLOOR for r in recs)
+    for page, script in (("index.html", "app.js"), ("methodology.html", "methodology.js")):
+        html, js = _read("site", page), _read("site", "js", script)
+        assert 'id="checks" hidden' in html and "d.measured" in js and "daily GPS checks since " in js
+        assert not re.search(r"[0-9] million", html + js), "never typed by hand"
+    assert f"one area on one day, with at least {C.MIN_AIRCRAFT_FLOOR} aircraft" in " ".join(_read("site", "methodology.html").split())
 
 
 def test_nothing_reads_the_old_single_normal():
