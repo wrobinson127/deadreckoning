@@ -103,6 +103,15 @@ def go(pg, day, wait=True):
         pg.wait_for_timeout(1500)
 
 
+def hang_once(asked, answer):
+    """A route that never answers its first request, and gives the rest to answer."""
+    def route(r):
+        asked.append(r)
+        if len(asked) > 1:
+            answer(r)
+    return route
+
+
 def settled(pg):
     """The day asked for has finished loading, however slow the machine is."""
     pg.wait_for_function("() => !document.querySelector('.trend-head').innerText.trim().startsWith('loading')", timeout=60000)
@@ -189,6 +198,39 @@ def main():
                 except Exception:
                     pass
                 check(f"scores that stall: {says} {at}", note() == says, note())
+            # a day left while its scores stall, then opened again: the line follows the
+            # second request, before and after the first one gives up at 10 s
+            view = lambda m: pg.evaluate("m => document.querySelector(`[data-mode=${m}]`).click()", m)
+            for d, answer, says in (("2024-07-01", lambda r: r.continue_(), ""), ("2024-07-02", lambda r: r.abort(), "no comparison loaded for 2024-07-02")):
+                view("raw")
+                go(pg, d)
+                settled(pg)
+                asked = []
+                pg.route(f"**/scores/{d}*", hang_once(asked, answer))
+                view("anomaly")
+                pg.wait_for_timeout(1000)
+                first = note()
+                go(pg, "2024-11-20")
+                go(pg, d)
+                settled(pg)
+                then = note()
+                pg.wait_for_timeout(9000)
+                check(f"a day opened again goes by its second request: {says or 'no line'} {at}",
+                      [first, then, note(), len(asked)] == [f"loading comparison for {d}", says, says, 2], [first, then, note(), len(asked)])
+            # an old day's late ending leaves the new day's loading line alone
+            held = []
+            view("raw")
+            for d in ("2024-07-03", "2024-07-04"):
+                pg.route(f"**/scores/{d}*", lambda r: held.append(r))
+                go(pg, d)
+                settled(pg)
+                view("anomaly")
+                pg.wait_for_timeout(100)
+                if len(held) == 1:
+                    view("raw")
+            held[0].abort()
+            pg.wait_for_timeout(1500)
+            check(f"an old day's late ending leaves the new day's line alone {at}", len(held) == 2 and note() == "loading comparison for 2024-07-04", [len(held), note()])
             pg.evaluate("document.querySelector('[data-mode=raw]').click()")
             go(pg, newest)
 

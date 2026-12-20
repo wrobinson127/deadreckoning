@@ -735,6 +735,7 @@
     // loads; without this, a slow earlier fetch resolving late could paint a
     // stale day over a newer one. Only the most recent navigation may render.
     const token = ++state.navToken;
+    state.comparing = null;
     clearPin();   // a pinned cell's affected-aircraft list is day-specific
     resetReadout();   // never show the previous day's value under the new date
     const day = state.manifest.days[idx];
@@ -1360,16 +1361,18 @@
   // ---------- mode / coverage ----------
   function setMode(mode) {
     state.mode = mode;
-    const day = state.manifest.days[state.idx], token = state.navToken, entry = state.dayCache.get(day);
+    const day = state.manifest.days[state.idx], entry = state.dayCache.get(day);
+    state.comparing = null;
     if (mode !== "anomaly" && state.leftAnomaly) state.leftAnomaly();
     if (mode === "anomaly" && entry && !entry.scored) {
-      state.comparing = day;
-      const slow = setTimeout(() => { state.compareSlow = true; dayNote(); }, 400);
+      // the wait shown on screen: only the request that began it may change or end it
+      const wait = state.comparing = { slow: false };
+      setTimeout(() => { if (state.comparing === wait) { wait.slow = true; dayNote(); } }, 400);
       loadScores(day).then(() => {
-        clearTimeout(slow);
+        if (state.comparing !== wait) return;
         state.comparing = null;
-        state.compareSlow = false;
-        if (token === state.navToken) { renderDay(); dayNote(); }
+        renderDay();
+        dayNote();
       });
     }
     document.querySelectorAll("#modeToggle button").forEach((b) =>
@@ -1415,7 +1418,7 @@
     const note = el("dayNote"), was = note.textContent;
     let say = "";
     if (state.mode === "anomaly" && entry) {
-      if (state.comparing === day) say = state.compareSlow ? `loading comparison for ${day}` : "";
+      if (state.comparing) say = state.comparing.slow ? `loading comparison for ${day}` : "";
       else if (!entry.scored) say = !entry.unscored ? "" : `no comparison loaded for ${day}`;
       else if (state.idx < state.baseWindow) {
         const cells = entry.records.filter((r) => r.n_aircraft >= state.floor), none = cells.filter((r) => r.z == null).length;
