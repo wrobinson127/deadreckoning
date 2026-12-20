@@ -192,6 +192,14 @@ def main():
         pg.wait_for_selector("#loader.hide", state="attached", timeout=90000)
         check("a page older than its script is fetched fresh, once", len(asked) == 2 and asked[1].endswith("?v=newer") and pg.url == url, [asked, pg.url])
         pg.close()
+        # caches that keep disagreeing: every request brings a script with another id
+        pg, asked, served = b.new_page(), [], []
+        pg.on("request", lambda r: asked.append(r.url) if r.is_navigation_request() else None)
+        pg.route("**/js/app.js*", lambda r: (served.append(1), r.fulfill(content_type="text/javascript", body=JS.replace('const BUILD = "dev"', f'const BUILD = "id{len(served)}"'))))
+        pg.goto(url)
+        pg.wait_for_selector("#loader.hide", state="attached", timeout=90000)
+        check("caches that disagree cannot make the page reload forever", len(asked) == 2, asked[:6])
+        pg.close()
         # the manifest's second try
         pg, tries = b.new_page(), []
         pg.route("**/data/manifest.json", lambda r: (tries.append(1), r.abort() if len(tries) == 1 else r.continue_()))

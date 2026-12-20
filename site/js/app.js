@@ -1675,11 +1675,12 @@
 
   // kick off (route any async throw to an honest loader message)
   // The build id is written into this file and the page by scripts/stamp_assets.py.
-  // If they differ, the page is an older cached copy: fetch it fresh, once.
+  // If they differ, the page is an older cached copy: fetch it fresh, once. A page that already
+  // carries ?v= never reloads again, so caches that disagree cannot loop.
   const BUILD = "dev";
   const meta = document.querySelector('meta[name="build"]');   // pages from before this have none
   const here = new URL(location.href), asked = here.searchParams.get("v");
-  if ((!meta || meta.content !== BUILD) && asked !== BUILD) {
+  if ((!meta || meta.content !== BUILD) && !asked) {
     here.searchParams.set("v", BUILD);
     location.replace(here);
     return;
