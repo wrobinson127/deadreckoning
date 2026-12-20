@@ -191,6 +191,7 @@
   async function loadScores(day) {
     const entry = state.dayCache.get(day);
     if (!entry || entry.scored) return;
+    entry.unscored = false;
     try {
       const { json: s } = await getGzJSON(`data/scores/${day}.json.gz`, 10000);
       if (s.day !== day || s.daily !== entry.hash || s.z.length !== entry.records.length)
@@ -198,6 +199,7 @@
       entry.records.forEach((r, i) => { r.z = s.z[i] == null ? null : s.z[i] / 10; });
       entry.scored = true;
     } catch (e) {
+      entry.unscored = true;
       console.error(`scores for ${day} not loaded:`, e);
     }
   }
@@ -752,7 +754,8 @@
     }, 400);
     try {
       await loadDay(day);
-      if (state.mode === "anomaly") await loadScores(day);
+      // leaving the anomaly view ends the wait: the other views need no scores
+      if (state.mode === "anomaly") await Promise.race([loadScores(day), new Promise((r) => { state.leftAnomaly = r; })]);
       clearTimeout(slow);
       if (token !== state.navToken) return;   // superseded by a newer navigation
       renderDay();
@@ -1358,6 +1361,7 @@
   function setMode(mode) {
     state.mode = mode;
     const day = state.manifest.days[state.idx], token = state.navToken, entry = state.dayCache.get(day);
+    if (mode !== "anomaly" && state.leftAnomaly) state.leftAnomaly();
     if (mode === "anomaly" && entry && !entry.scored) {
       state.comparing = day;
       const slow = setTimeout(() => { state.compareSlow = true; dayNote(); }, 400);
@@ -1375,12 +1379,13 @@
                   hint: "Each cell's colour is the share of its aircraft that reported degraded GPS this day: dark red is few, pale yellow is nearly all.",
                   hintLight: "Each cell's colour is the share of its aircraft that reported degraded GPS this day: pale is few, deep red is nearly all." },
       anomaly:  { title: "Anomaly vs normal (σ)",      ramp: "anom", lo: "normal", hi: state.anomalyClip + "σ+",
-                  cap: `Where degraded GPS is new or worsening against each cell's own normal: up to ${state.baseWindow} earlier days with enough aircraft, none more than ${state.baseMaxAge} days before.` },
+                  cap: `Where degraded GPS is new or worsening against each cell's own normal: up to ${state.baseWindow} earlier days with enough aircraft, none more than ${state.baseMaxAge} days before.`,
+                  more: " Cells above their own normal but under 10% degraded are tinted too; they are not flagged." },
       coverage: { title: "Aircraft per cell (log)",    ramp: "cov",  lo: "5",      hi: "1,500+",
                   cap: "How heavily each area is watched, so you can tell blindness from calm." },
     })[mode] || {};
     el("legendTitle").textContent = L.title || "";
-    el("legendTitle").dataset.means = (themeName() === "light" && L.hintLight) || L.hint || L.cap || "";
+    el("legendTitle").dataset.means = (themeName() === "light" && L.hintLight) || L.hint || (L.cap || "") + (L.more || "");
     el("legendTitle").title = el("legendTitle").dataset.means;
     el("steadyRow").hidden = mode !== "anomaly";
     el("scrubber").dataset.mode = mode;
@@ -1404,17 +1409,17 @@
     requestAnimationFrame(placeControls);
   }
   // In the anomaly view, a line for a day that cannot be compared, or only in
-  // part: its scores did not load, or the archive had only just begun.
+  // part: its scores did not load, or the archive does not yet hold a full window.
   function dayNote() {
     const days = state.manifest.days, day = days[state.idx], entry = state.dayCache.get(day);
     const note = el("dayNote"), was = note.textContent;
     let say = "";
     if (state.mode === "anomaly" && entry) {
       if (state.comparing === day) say = state.compareSlow ? `loading comparison for ${day}` : "";
-      else if (!entry.scored) say = `no comparison loaded for ${day}`;
+      else if (!entry.scored) say = !entry.unscored ? "" : `no comparison loaded for ${day}`;
       else if (state.idx < state.baseWindow) {
         const cells = entry.records.filter((r) => r.n_aircraft >= state.floor), none = cells.filter((r) => r.z == null).length;
-        say = `The archive starts on ${days[0]}, so ${none === cells.length ? "no measured cell has" : Math.round(100 * none / cells.length) + "% of measured cells do not have"} enough earlier days to tell.`;
+        say = `The archive holds ${state.idx || "no"} earlier day${state.idx === 1 ? "" : "s"}; ${none === cells.length ? "no measured cell has" : Math.round(100 * none / cells.length) + "% of measured cells do not have"} enough to tell.`;
       }
     }
     note.textContent = say;

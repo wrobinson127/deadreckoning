@@ -91,7 +91,7 @@
     var pal = palette();
     fill(el, P.plot({
       width: W(el), height: 300, marginLeft: 60, marginRight: 16, style: chartStyle(pal),
-      x: { label: "per-hex degraded ratio" },   // full detail is in the figcaption; a longer axis label clips on narrow widths
+      x: { label: "per-cell degraded ratio" },   // full detail is in the figcaption; a longer axis label clips on narrow widths
       y: { type: "log", domain: [0.9, maxc * 1.4], grid: true, label: "hex-days (log)" },
       marks: [
         P.rectY(bins, { x1: "x0", x2: "x1", y1: 0.9, y2: "c", fill: pal.WARM, fillOpacity: 0.85, inset: 0.5,

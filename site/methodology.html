@@ -120,7 +120,7 @@
 
       <figure class="chart viz">
         <div class="plot" data-chart="distribution"></div>
-        <figcaption>Distribution of the per-hex degraded ratio across every hex-day meeting the five-aircraft floor (log y). <span class="dated" data-dated></span> <span class="src">Source: DeadReckoning daily aggregates of adsb.lol ADS-B data (ODbL).</span></figcaption>
+        <figcaption>Distribution of the per-cell degraded ratio across every cell-day meeting the five-aircraft floor (log y). <span class="dated" data-dated></span> <span class="src">Source: DeadReckoning daily aggregates of adsb.lol ADS-B data (ODbL).</span></figcaption>
       </figure>
 
       <h2>The close</h2>
@@ -165,17 +165,17 @@
         <a href="https://www.adsb.lol" target="_blank" rel="noopener">adsb.lol</a>.</li>
         <li>Keeps only <strong>airborne</strong> positions that carry a NIC value
         (ground positions and non-positional records are dropped).</li>
-        <li>Bins each position into an <strong>H3 resolution-4 hex</strong>
-        (~1,770 km² per cell).</li>
-        <li>For each aircraft in each hex, marks it <em>degraded</em> if the
+        <li>Bins each position into an <strong>H3 resolution-4 cell</strong>
+        (a hexagon of ~1,770 km²).</li>
+        <li>For each aircraft in each cell, marks it <em>degraded</em> if the
         <strong>majority</strong> of its NIC reports there are
         <code>nic ≤ 6</code> (containment radius ≳ 1 km).</li>
-        <li>Computes each hex's <code>bad_ratio</code> = degraded aircraft ÷ unique
+        <li>Computes each cell's <code>bad_ratio</code> = degraded aircraft ÷ unique
         aircraft.</li>
       </ol>
       <div class="callout">
         The unit of "degraded" is the <strong>aircraft</strong>, not the report.
-        One aircraft lingering with poor reception cannot make a hex look jammed;
+        One aircraft lingering with poor reception cannot make a cell look jammed;
         the signal only rises when many distinct aircraft agree.
       </div>
 
@@ -198,15 +198,15 @@
         fraction is <strong>5.98% including <code>nic = 0</code></strong> vs
         <strong>0.87% excluding it</strong>. Sample-day figures, so the map is
         largely a <code>nic = 0</code> density surface, and you should read it as
-        one. A per-hex <em>strict</em> view (<code>1 ≤ nic ≤ 6</code>) is a planned
+        one. A per-cell <em>strict</em> view (<code>1 ≤ nic ≤ 6</code>) is a planned
         toggle to show that band directly. All thresholds live in a single config
         file and are versioned with the data.
       </div>
 
       <h3>Confidence &amp; the honesty rule</h3>
-      <p>Every hex ships with its unique-aircraft count and a confidence tier:
+      <p>Every cell ships with its unique-aircraft count and a confidence tier:
       <strong>high</strong> (≥10 aircraft), <strong>medium</strong> (5–9), and
-      <strong>insufficient</strong> (&lt;5). Hexes below the minimum-aircraft floor
+      <strong>insufficient</strong> (&lt;5). Cells below the minimum-aircraft floor
       are <em>never</em> rendered as a value or a confident color. On the map they
       appear as a dim diagonal hatch (the <em>Low-sample cells</em> toggle). This is
       the whole point of the instrument: <strong>you can always tell "no
@@ -310,13 +310,15 @@
       ranking, and with its earlier named lists, is on the
       <a href="validation.html">Validation</a> page.</p>
 
-      <h3>Baselines &amp; anomaly</h3>
+      <h3>Normal &amp; anomaly</h3>
       <p>Chronic zones are interesting; <em>change</em> is more interesting. Each
       reading is judged against that cell's own normal: the mean and standard deviation of
       <code>bad_ratio</code> on its most recent days before that date with at least 5
       aircraft. The score is how many standard deviations above that normal the cell sits.
       The default map view shows the raw ratio; a toggle shows this anomaly score, and
-      flags a degraded cell that scores 1 or more.</p>
+      flags a degraded cell that scores 1 or more. Cells above their own normal but under
+      10% degraded are tinted too; they are not flagged. If a place has been jammed for
+      weeks, that is its normal, so grey does not mean the jamming has stopped.</p>
       <p>Three limits decide which days count. They are judgment calls, so here is how far
       the result moves with each, over the archive to 18 December 2026:</p>
       <ul>
@@ -324,12 +326,13 @@
         degraded readings would switch between flagged and not flagged; with 56, 7.5%.</li>
         <li><strong>At least 7 days.</strong> With fewer there is no score: a degraded cell
         is drawn grey, and its readout says "too few days to tell". That is 2.7% of degraded
-        readings. Asking for 14 would make it 5.2%.</li>
+        readings. Asking for 14 would make it 5.2%, and turn 1.2% of degraded
+        readings from flagged to grey.</li>
         <li><strong>None more than 60 days before.</strong> At 90, 2.2% of degraded
         readings would have no score, and 0.5% would switch between flagged and not flagged.</li>
       </ul>
       <p>The archive starts on 16 February 2023, so its first 7 days have no scores and the
-      next few weeks have gaps. The map says so on those days.</p>
+      next few weeks have more gaps than usual. The map says so on those days.</p>
 
       <h3>What this instrument cannot see</h3>
       <ul>
@@ -340,7 +343,7 @@
         <li><strong>Equipment &amp; multipath false positives.</strong> Old or
         faulty avionics, and dense-terrain multipath, can lower NIC without any
         interference. The multiple-aircraft rule suppresses most of this, but a
-        single anomalous hex is never proof.</li>
+        single anomalous cell is never proof.</li>
         <li><strong>Cause.</strong> NIC degradation shows <em>that</em> integrity
         dropped, not <em>why</em> or <em>by whom</em>. Attribution lives only in the
         region context profiles, with sources, and is labeled as analyst interpretation,

@@ -150,12 +150,23 @@ def main():
             # each day by its own scores; the first days have none, the next few weeks some
             pg.evaluate("document.querySelector('[data-mode=anomaly]').click()")
             note = lambda: pg.is_visible("#dayNote") and pg.inner_text("#dayNote") or ""
-            for d, says in (("2024-06-01", ""), (newest, ""), ("2023-02-20", "so no measured cell has enough earlier days"), ("2023-02-23", "% of measured cells do not have enough earlier days")):
+            for d, says in (("2024-06-01", ""), (newest, ""), ("2023-02-20", "The archive holds 4 earlier days; no measured cell has enough to tell."), ("2023-02-23", "The archive holds 7 earlier days; 44% of measured cells do not have enough to tell.")):
                 go(pg, d)
                 settled(pg)
                 s = ask(pg, SCORED, [QUIET_MAX, UNUSUAL_Z])
                 check(f"{d} is drawn by its own scores {at}", s["wrong"] == 0 and (s["flagged"] > 50) == (d > "2023-03") and s["grey"] > 0, s)
-                check(f"{d}: the line about its normals {at}", (says in note() and "2023-02-16" in note()) if says else note() == "", note())
+                check(f"{d}: the line about its normals {at}", note() == says, note())
+            # leaving the anomaly view while a new day's scores stall draws the plain view at once
+            pg.route("**/scores/2024-06-06*", lambda r: None)
+            go(pg, "2024-06-06")
+            waiting = pg.evaluate(LINE)[1]
+            for mode in ("raw", "coverage"):
+                pg.evaluate("m => document.querySelector(`[data-mode=${m}]`).click()", mode)
+                pg.wait_for_timeout(700)
+                line, drawn = pg.evaluate(LINE), pg.evaluate(DRAWN)
+                check(f"{mode}: scores that stall do not hold up the plain view {at}",
+                      waiting == "loading 2024-06-06" and "hotspot" in line[1] and drawn > 100 and pg.is_visible("#legend .swatch.nocell"), [waiting, line, drawn])
+            pg.evaluate("document.querySelector('[data-mode=anomaly]').click()")
             # a score file that is missing, or was made from another version of the day
             other = open(os.path.join(ROOT, "data", "scores", "2024-05-01.json.gz"), "rb").read()
             for d, how in (("2024-06-03", lambda r: r.abort()), ("2024-06-04", lambda r: r.fulfill(body=other))):
