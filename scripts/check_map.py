@@ -122,6 +122,9 @@ def main():
             at = f"@{size[0]}"
             ctx = b.new_context(viewport={"width": size[0], "height": size[1]}, has_touch=phone, is_mobile=phone)
             pg = ctx.new_page()
+            pg.on("framenavigated", lambda f: print("NOTE the page went to", f.url))
+            pg.on("crash", lambda _: print("NOTE the page crashed"))
+            pg.on("console", lambda m: print("NOTE console:", m.text[:200]) if m.type in ("error", "warning") and "Context" in m.text else None)
             opened(pg, url)
             pg.wait_for_timeout(1500)
             newest = pg.inner_text("#mapDate")
