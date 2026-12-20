@@ -10,7 +10,7 @@ not a second data copy.
 
 Causality note: there is one baseline per hex, from its most recent qualifying
 days, and every date in the archive is judged against it. An old day is therefore
-compared with recent days, not its own time; the site says so on those days.
+compared with the hex's latest readings, not its own time; the site says so on those days.
 
 Output: data/baselines.json
     {

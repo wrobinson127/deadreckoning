@@ -105,7 +105,7 @@ def main():
                 check(f"{mode}: the key on screen names the view and its cells {at}",
                       has(title) and has("too few aircraft") and has("no aircraft seen")
                       and has("watched & quiet") == (mode != "coverage") and has("degraded, not flagged") == (mode == "anomaly"), key)
-            # one normal per cell, from recent days: older days say so
+            # one normal per cell, from its latest readings: older days say so
             every = pg.evaluate("async () => (await (await fetch('data/manifest.json')).json()).days")
             edge = len(every) - BASELINE_WINDOW_DAYS
             pg.evaluate("document.querySelector('[data-mode=anomaly]').click()")
@@ -114,8 +114,8 @@ def main():
                 go(pg, d)
                 said[d] = pg.is_visible("#oldNote") and pg.inner_text("#oldNote") or ""
             check(f"a day older than the normals says so {at}",
-                  list(said.values()) == [f"{every[edge - 1]} is judged against recent days, not its own time.", "",
-                                          "2024-06-01 is judged against recent days, not its own time."], said)
+                  list(said.values()) == [f"{every[edge - 1]} is judged against this area's latest readings, not its own time.", "",
+                                          "2024-06-01 is judged against this area's latest readings, not its own time."], said)
             pg.evaluate("document.querySelector('[data-mode=raw]').click()")
             check(f"the degraded view needs no such line {at}", not pg.is_visible("#oldNote"))
             go(pg, newest)
@@ -181,9 +181,24 @@ def main():
             except Exception:
                 got = ["still loading", "", ""]
             check(f"a stalled {name} ends in {'the map' if opens else 'a message'}", ("hide" in got[0]) == opens and "still" not in got[0]
-                  and (name != "first day" or got[2].startswith("no data loaded")), got)
+                  and (opens or "taking too long" in got[1]) and (name != "first day" or got[2].startswith("no data loaded")), got)
             pg.unroute_all(behavior="ignoreErrors")
             pg.close()
+        # an older cached page that meets a newer app.js is fetched fresh, once
+        pg, asked = b.new_page(), []
+        pg.on("request", lambda r: asked.append(r.url) if r.is_navigation_request() else None)
+        pg.route("**/js/app.js*", lambda r: r.fulfill(content_type="text/javascript", body=JS.replace('const BUILD = "dev"', 'const BUILD = "newer"')))
+        pg.goto(url)
+        pg.wait_for_selector("#loader.hide", state="attached", timeout=90000)
+        check("a page older than its script is fetched fresh, once", len(asked) == 2 and asked[1].endswith("?v=newer") and pg.url == url, [asked, pg.url])
+        pg.close()
+        # the manifest's second try
+        pg, tries = b.new_page(), []
+        pg.route("**/data/manifest.json", lambda r: (tries.append(1), r.abort() if len(tries) == 1 else r.continue_()))
+        pg.goto(url, wait_until="commit")
+        pg.wait_for_selector("#loader.hide, #loader.failed", state="attached", timeout=70000)
+        check("a manifest that fails once is asked for again", "hide" in pg.get_attribute("#loader", "class"), tries)
+        pg.close()
         b.close()
     srv.shutdown()
     print("ALL PASS" if not BAD else f"{len(BAD)} FAILED")

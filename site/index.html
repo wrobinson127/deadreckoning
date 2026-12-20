@@ -32,6 +32,7 @@
 <link rel="dns-prefetch" href="https://tiles.openfreemap.org" />
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+<meta name="build" content="dev" />
 <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
@@ -142,7 +143,7 @@
       <figcaption id="staticCap"></figcaption>
     </figure>
 
-    <div class="loader" id="loader">
+    <div class="loader" id="loader" data-slow="The map is taking too long to load. Check your connection and refresh.">
       <div class="core">
         <div class="sweep"></div>
         <div class="msg">acquiring signal…</div>
@@ -155,7 +156,7 @@
         var l = document.getElementById("loader");
         if (l.classList.contains("hide") || l.classList.contains("failed")) return;
         l.classList.add("failed");
-        l.querySelector(".msg").textContent = "The map is taking too long to load. Check your connection and refresh.";
+        l.querySelector(".msg").textContent = l.dataset.slow;
       }, 45000);
     </script>
     <div class="toast" id="toast"></div>

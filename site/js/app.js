@@ -149,8 +149,8 @@
   // A request that stalls without failing would leave the loading screen up for
   // good, so every request has a limit (body included).
   const get = (url, ms = 30000) => fetch(url, { signal: AbortSignal.timeout(ms) });
-  async function getJSON(url) {
-    const r = await get(url);
+  async function getJSON(url, ms) {
+    const r = await get(url, ms);
     if (!r.ok) throw new Error(`${url}: ${r.status}`);
     return r.json();
   }
@@ -529,7 +529,7 @@
 
     raiseBorders();
     wireHexInteraction();
-    boot().catch((e) => fail(e));
+    boot().catch((e) => fail(e, e.name === "TimeoutError" ? el("loader").dataset.slow : undefined));
   }
 
   // Lift country borders above the hex fills. They are basemap LINE layers, so by
@@ -1380,7 +1380,7 @@
   function oldNote() {
     const days = state.manifest.days, note = el("oldNote"), was = note.hidden;
     note.hidden = state.mode !== "anomaly" || !hasNormals() || state.idx >= days.length - state.baseDays;
-    note.textContent = note.hidden ? "" : `${days[state.idx]} is judged against recent days, not its own time.`;
+    note.textContent = note.hidden ? "" : `${days[state.idx]} is judged against this area's latest readings, not its own time.`;
     if (was !== note.hidden) { syncBars(); requestAnimationFrame(placeControls); }
   }
   // Tap a name in the key, or a figure beside the date, and its meaning takes the
@@ -1523,7 +1523,8 @@
   async function boot() {
     const [manifest, baselines, regionsGeo, regions, events, airspaceGeo, airspace, trend] =
       await Promise.all([
-        getJSON("data/manifest.json"),
+        // the page cannot open without this one, so it gets a second try
+        getJSON("data/manifest.json", 20000).catch(() => getJSON("data/manifest.json", 20000)),
         getJSON("data/baselines.json").catch(() => ({ hexes: {}, std_floor: 0.02 })),
         getJSON("content/regions.geojson").catch(() => ({ type: "FeatureCollection", features: [] })),
         getJSON("content/regions.json").catch(() => ({ regions: [] })),
@@ -1673,6 +1674,17 @@
   }
 
   // kick off (route any async throw to an honest loader message)
+  // The build id is written into this file and the page by scripts/stamp_assets.py.
+  // If they differ, the page is an older cached copy: fetch it fresh, once.
+  const BUILD = "dev";
+  const meta = document.querySelector('meta[name="build"]');   // pages from before this have none
+  const here = new URL(location.href), asked = here.searchParams.get("v");
+  if ((!meta || meta.content !== BUILD) && asked !== BUILD) {
+    here.searchParams.set("v", BUILD);
+    location.replace(here);
+    return;
+  }
+  if (asked) { here.searchParams.delete("v"); history.replaceState(null, "", here); }
   const kick = () => initMap().catch((e) =>
     fail(e, "Couldn't start the map. See the browser console and refresh."));
   if (document.readyState !== "loading") kick();

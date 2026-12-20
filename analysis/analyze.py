@@ -96,9 +96,11 @@ def load_events():
 
 
 def rolling_baseline(ratio, window):
-    """Trailing per-day baseline mean/std over the prior `window` days; None
-    until BASELINE_MIN_DAYS of history exist (mirrors the map's anomaly rule).
-    Null (no-coverage) days are skipped inside the window."""
+    """Trailing per-day baseline mean/std over the `window` days ending on, and
+    including, the day itself; None until BASELINE_MIN_DAYS of them have values.
+    Null (no-coverage) days are skipped inside the window. This is not the map's
+    rule: the map judges every date against one baseline per hex, from its most
+    recent qualifying days (pipeline/baselines.py)."""
     mean, sd = [], []
     for i in range(len(ratio)):
         w = [x for x in ratio[max(0, i - window + 1): i + 1] if x is not None]
