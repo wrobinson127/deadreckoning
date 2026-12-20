@@ -19,7 +19,7 @@ older years).
 
 IDEMPOTENT + RESUMABLE: days whose daily .gz already exists are skipped, so it is
 safe to Ctrl-C (or lose the process) and re-run the SAME command to resume;
-completed days are never re-downloaded. Derived aggregates (baselines, region
+completed days are never re-downloaded. Derived aggregates (scores, region
 series, site data + manifest) are recomputed every --derive-every landed days and
 once at the end, so the manifest-matches-daily-set invariant and the site's
 coverage copy stay accurate with the committed data.
@@ -168,8 +168,8 @@ def _wait_for_window(window):
 
 
 def _derive(reason: str):
-    print(f"  [derive] recomputing baselines + regions + site data ({reason}) ...", flush=True)
-    baselines.write_baselines()
+    print(f"  [derive] recomputing scores + regions + site data ({reason}) ...", flush=True)
+    baselines.write_scores()
     regions.build_region_series()
     build_site_data.build_all()
 

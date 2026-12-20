@@ -102,7 +102,7 @@
 
     <figure class="chart"><div class="plot" data-chart="ranking"></div>
       <figcaption>Regions ranked by peak anomaly, the largest single-day deviation above each region's
-        own 28-day rolling baseline, over the covered window. Hover or tap a bar for the value.</figcaption></figure>
+        own normal (up to 28 earlier days), over the covered window. Hover or tap a bar for the value.</figcaption></figure>
 
     <figure class="chart"><div class="plot" data-chart="quadrant"></div>
       <figcaption>Each region by mean interference (x) and day-to-day variability (y), split at the medians
@@ -117,7 +117,7 @@
 
     <!-- 4 -->
     <h2>4. Region by region</h2>
-    <p class="lede">Featured regions each carry their daily degraded-ratio series with a 28-day baseline band and
+    <p class="lede">Featured regions each carry their daily degraded-ratio series with a band for its normal, from the days before, and
       any in-window annotated events marked on that region's own line. The US Southwest test ranges are included
       to show why context matters.</p>
 
@@ -158,7 +158,7 @@
     </div>
 
     <h3>All regions, at a glance</h3>
-    <p>Every other tracked region on the same daily degraded-ratio series (baseline band, event markers,
+    <p>Every other tracked region on the same daily degraded-ratio series (normal band, event markers,
       hover or tap for values). These follow the shared time window above too. Mechanical reference numbers
       are in the table below; no commentary.</p>
     <div class="minigrid" id="miniPanels"></div>

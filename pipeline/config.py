@@ -88,11 +88,12 @@ QUIET_MAX = 0.10
 UNUSUAL_Z = 1.0
 
 # --- Baselines & anomaly -----------------------------------------------------
-# Rolling window (days) for per-hex baseline mean/std of bad_ratio.
-BASELINE_WINDOW_DAYS = 28
-# Minimum days of history required before a baseline (and thus anomaly score) is
-# emitted for a hex; below this the hex has no anomaly, only raw bad_ratio.
-BASELINE_MIN_DAYS = 7
+# A hex on a given day is judged against its own normal: the mean/std of bad_ratio
+# over its most recent qualifying days before that day (pipeline/baselines.py).
+# These three are judgment calls, set out on site/methodology.html.
+BASELINE_WINDOW_DAYS = 28    # at most this many qualifying days
+BASELINE_MIN_DAYS = 7        # fewer than this: no normal, so no score
+BASELINE_MAX_AGE_DAYS = 60   # none more than this many days back
 # Floor on std when computing z-scores, to avoid divide-by-tiny on very stable
 # hexes (in bad_ratio units, i.e. 0..1).
 BASELINE_STD_FLOOR = 0.02
@@ -186,5 +187,5 @@ BACKFILL_WINDOW_POLL_SECONDS = 300    # re-check cadence while paused outside th
 # pipeline/dailyio.py so the storage format lives in exactly one place.
 DAILY_TEMPLATE = "data/daily/{date}.json.gz"  # date as YYYY-MM-DD
 GZIP_LEVEL = 9                                 # max ratio; artifacts are write-once
-BASELINES_JSON = "data/baselines.json"         # small, singular — left uncompressed
+SCORES_TEMPLATE = "data/scores/{date}.json.gz"  # one per daily file, in the same record order
 REGION_SERIES_TEMPLATE = "data/regions/{region_id}.json"

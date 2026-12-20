@@ -7,12 +7,20 @@ from analysis import analyze
 from pipeline.paths import repo_path
 
 
-def test_rolling_baseline_none_safe_and_min_days():
-    r = [0.1] * 10 + [None, 0.5]        # a null (no-coverage) day inside the window
-    m, s = analyze.rolling_baseline(r, 28)
-    assert m[:6] == [None] * 6          # below BASELINE_MIN_DAYS -> no baseline
-    assert m[6] is not None             # enough history -> baseline exists
-    assert m[11] is not None            # the None day does not break the window
+def test_a_region_is_judged_by_the_days_before_only():
+    dates = [f"2024-01-{d:02d}" for d in range(1, 13)] + ["2024-03-20"]
+    r = [0.1] * 10 + [None, 0.5, 0.5]   # a null (no-coverage) day inside the window
+    m, s = analyze.region_normals(dates, r)
+    assert m[:7] == [None] * 7          # fewer than BASELINE_MIN_DAYS before it
+    assert m[7] is not None
+    assert abs(m[11] - 0.1) < 1e-9      # its own 0.5 is not in its normal
+    assert m[12] is None                # everything earlier is over 60 days back
+
+
+def test_the_analysis_has_no_rule_of_its_own():
+    src = open(repo_path("analysis", "analyze.py"), encoding="utf-8").read()
+    assert "baselines.normal_before(" in src and "baselines.score(" in src
+    assert "BASELINE_" not in src
 
 
 def test_classify_quadrants():
@@ -57,7 +65,7 @@ def test_committed_stats_json_is_wellformed_and_honest():
 
 def test_committed_stats_json_carries_client_render_contract():
     """The interactive write-up charts render client-side from stats.json, so the
-    file must carry the per-region series (with baseline) and the pre-binned
+    file must carry the per-region series (with its normal) and the pre-binned
     distribution the browser needs. Guards site/js/writeup.js's data binding."""
     p = repo_path("site", "assets", "analysis", "stats.json")
     if not os.path.exists(p):

@@ -1,7 +1,7 @@
 /* DEAD RECKONING — instrument logic.
    Loads per-day aggregates on demand and colors H3 hexes via feature-state so
    scrubbing only mutates state (geometry stays put) and stays well under 100ms.
-   Anomaly z-scores are derived client-side from data/baselines.json. */
+   Anomaly scores come ready-made, one file per day (data/scores/). */
 (function () {
   "use strict";
 
@@ -104,13 +104,12 @@
 
   const state = {
     manifest: null,
-    baselines: {},
-    stdFloor: 0.02,
     anomalyClip: 4,
     floor: 5,
     quietMax: 0.1,
     unusualZ: 1,
-    baseDays: 28,
+    baseWindow: 28,     // a cell's normal: at most this many earlier days,
+    baseMaxAge: 60,     // none further back than this
     regionsGeo: null,
     regions: {},        // id -> profile
     events: [],
@@ -160,25 +159,47 @@
   // API — no library. Static hosts (GitHub Pages, python http.server) serve .gz
   // as an opaque body without a Content-Encoding header, so the browser does NOT
   // auto-inflate it and we must do it here.
-  async function getGzJSON(url) {
+  async function getGzJSON(url, ms) {
     if (typeof DecompressionStream === "undefined") {
       throw new Error("This browser lacks DecompressionStream (gzip); please update it.");
     }
-    const r = await get(url);
+    const r = await get(url, ms);
     if (!r.ok) throw new Error(`${url}: ${r.status}`);
-    const stream = r.body.pipeThrough(new DecompressionStream("gzip"));
-    const text = await new Response(stream).text();
-    return JSON.parse(text);
+    const bytes = await r.arrayBuffer();
+    const stream = new Response(bytes).body.pipeThrough(new DecompressionStream("gzip"));
+    return { bytes, json: JSON.parse(await new Response(stream).text()) };
   }
 
+  // the first 16 hex digits of a file's SHA-256, as in pipeline/baselines.py
+  async function hashOf(bytes) {
+    if (!window.crypto || !crypto.subtle) return "";   // a page not served over https
+    const sum = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+    return Array.from(sum.slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("");
+  }
   async function loadDay(day) {
     if (state.dayCache.has(day)) return state.dayCache.get(day);
-    const records = await getGzJSON(`data/daily/${day}.json.gz`);
+    const { bytes, json: records } = await getGzJSON(`data/daily/${day}.json.gz`);
     const byHex = new Map();
     for (const r of records) byHex.set(r.hex, r);
-    const entry = { records, byHex };
+    const entry = { records, byHex, hash: await hashOf(bytes), scored: false };
     state.dayCache.set(day, entry);
     return entry;
+  }
+  // The day's scores against normal (pipeline/baselines.py), put on its records as
+  // z. The file names the daily file it was made from; if that is not the one
+  // loaded here, or it did not load, the day has no comparison.
+  async function loadScores(day) {
+    const entry = state.dayCache.get(day);
+    if (!entry || entry.scored) return;
+    try {
+      const { json: s } = await getGzJSON(`data/scores/${day}.json.gz`, 10000);
+      if (s.day !== day || s.daily !== entry.hash || s.z.length !== entry.records.length)
+        throw new Error("the scores were made from another version of this day");
+      entry.records.forEach((r, i) => { r.z = s.z[i] == null ? null : s.z[i] / 10; });
+      entry.scored = true;
+    } catch (e) {
+      console.error(`scores for ${day} not loaded:`, e);
+    }
   }
 
   // ---------- styling ----------
@@ -215,15 +236,14 @@
                ex: br >= EXTREME_RATIO ? 1 : 0 };
     }
     // anomaly
-    const bl = state.baselines[rec.hex];
-    const z = bl ? (br - bl.mean) / Math.max(bl.std, state.stdFloor) : null;
-    // Degraded, but no more than usual for this cell (or with no baseline to
-    // say): its own colour and its own row in the key, never the quiet carpet.
+    const z = rec.z ?? null;
+    // Degraded, but no more than usual for this cell (or with too few days to
+    // tell): its own colour and its own row in the key, never the quiet carpet.
     if (degraded && (z == null || z < state.unusualZ)) return { k: "val", q, c: pal().steady, op: 0.5, z };
-    if (!bl) return { k: "val", q, c: "#1c2430", op: 0.18 }; // measured, no baseline yet
-    // Opacity is DECOUPLED from z: any above-baseline cell gets a legible fixed
+    if (z == null) return { k: "val", q, c: "#1c2430", op: 0.18 }; // under the limit, no score
+    // Opacity is DECOUPLED from z: any above-normal cell gets a legible fixed
     // floor (was op = z/clip, which pushed mean anomaly opacity to ~0.09 and made
-    // the layer read as empty). Quiet cells at or below their own baseline
+    // the layer read as empty). Quiet cells at or below their own normal
     // recede to a faint ghost over the carpet. The
     // magma ramp still sorts intensity by color; opacity just guarantees any real
     // anomaly is visible. 2.7 glow on the strongest (>= 70% of the clip).
@@ -232,13 +252,6 @@
     return { k: "val", q, c: DR_COLOR.anomaly(z, state.anomalyClip),
              op, z,
              ex: z >= state.anomalyClip * 0.7 ? 1 : 0 };
-  }
-
-  function anomalyZ(rec) {
-    const bl = state.baselines[rec.hex];
-    if (!bl) return null;
-    const br = Number(rec.bad_ratio) || 0;
-    return (br - bl.mean) / Math.max(bl.std, state.stdFloor);
   }
 
   // ---------- map ----------
@@ -683,7 +696,7 @@
     if (state.playing) return;
     sayTimer = setTimeout(() => {
       const n = el("trendNow").textContent, what = el("trendLabel").textContent;
-      el("daySaid").textContent = n ? `${day}: ${n} ${what}` : what;
+      el("daySaid").textContent = (n ? `${day}: ${n} ${what}` : what) + (el("dayNote").hidden ? "" : ". " + el("dayNote").textContent);
     }, 500);
   }
 
@@ -730,7 +743,7 @@
     const t = (state.trend || []).find((d) => d.date === day);
     const count = () => dayLine(t ? t.strong : null, t ? null : `no count for ${day}`);
     count();
-    oldNote();
+    dayNote();
     drawTrend();   // move the trend-strip cursor to the current day
     // the last day's map may stand under the new date for a moment, not longer
     const slow = setTimeout(() => {
@@ -739,9 +752,11 @@
     }, 400);
     try {
       await loadDay(day);
+      if (state.mode === "anomaly") await loadScores(day);
       clearTimeout(slow);
       if (token !== state.navToken) return;   // superseded by a newer navigation
       renderDay();
+      dayNote();
       el("scrubber").classList.remove("noday");
       count();
       say(day);
@@ -854,7 +869,7 @@
     const ro = el("readout");
     ro.classList.remove("empty");
     ro.classList.remove("collapsed");   // pop open if it was folded (mobile default)
-    const z = anomalyZ(rec);
+    const z = rec.z ?? null;
     const br = Number(rec.bad_ratio) || 0, na = Number(rec.n_aircraft) || 0;
     // Below the aircraft floor (the same test the map's hatch uses) there is no
     // value to show: muted, the legend's low-sample label, and the count only.
@@ -864,7 +879,10 @@
       el("roVal").textContent = "too few aircraft";
       el("roAircraft").textContent = `${na} aircraft`;
     } else if (state.mode === "anomaly") {
-      el("roVal").textContent = z == null ? "–" : (z >= 0 ? "+" : "") + z.toFixed(1) + "σ";
+      const entry = state.dayCache.get(state.manifest.days[state.idx]);
+      ro.classList.toggle("low-sample", z == null);   // words, not a figure
+      el("roVal").textContent = z != null ? (z >= 0 ? "+" : "") + z.toFixed(1) + "σ"
+        : entry && entry.scored ? "too few days to tell" : "no comparison";
     } else {
       el("roVal").textContent = (br * 100).toFixed(0) + "%";
     }
@@ -1267,7 +1285,8 @@
       await goTo(next);
       if (!state.playing) break;
       const after = next >= days.length - 1 ? 0 : next + 1;
-      loadDay(days[after]).catch(() => {});   // warm the next day's cache
+      loadDay(days[after])   // warm the next day's cache
+        .then(() => { if (state.mode === "anomaly") return loadScores(days[after]); }).catch(() => {});
       await sleep(PLAY_DWELL_MS);
     }
   }
@@ -1338,19 +1357,29 @@
   // ---------- mode / coverage ----------
   function setMode(mode) {
     state.mode = mode;
+    const day = state.manifest.days[state.idx], token = state.navToken, entry = state.dayCache.get(day);
+    if (mode === "anomaly" && entry && !entry.scored) {
+      state.comparing = day;
+      const slow = setTimeout(() => { state.compareSlow = true; dayNote(); }, 400);
+      loadScores(day).then(() => {
+        clearTimeout(slow);
+        state.comparing = null;
+        state.compareSlow = false;
+        if (token === state.navToken) { renderDay(); dayNote(); }
+      });
+    }
     document.querySelectorAll("#modeToggle button").forEach((b) =>
       b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
     const L = ({
       raw:      { title: "Aircraft with degraded GPS", ramp: "raw",  lo: "0%",     hi: "100%",
                   hint: "Each cell's colour is the share of its aircraft that reported degraded GPS this day: dark red is few, pale yellow is nearly all.",
                   hintLight: "Each cell's colour is the share of its aircraft that reported degraded GPS this day: pale is few, deep red is nearly all." },
-      anomaly:  { title: "Anomaly vs baseline (σ)",    ramp: "anom", lo: "normal", hi: state.anomalyClip + "σ+",
-                  cap: "Where degraded GPS is new or worsening against each cell's most recent 28-day normal." },
+      anomaly:  { title: "Anomaly vs normal (σ)",      ramp: "anom", lo: "normal", hi: state.anomalyClip + "σ+",
+                  cap: `Where degraded GPS is new or worsening against each cell's own normal: up to ${state.baseWindow} earlier days with enough aircraft, none more than ${state.baseMaxAge} days before.` },
       coverage: { title: "Aircraft per cell (log)",    ramp: "cov",  lo: "5",      hi: "1,500+",
                   cap: "How heavily each area is watched, so you can tell blindness from calm." },
     })[mode] || {};
     el("legendTitle").textContent = L.title || "";
-    const noBase = mode === "anomaly" && !hasNormals();
     el("legendTitle").dataset.means = (themeName() === "light" && L.hintLight) || L.hint || L.cap || "";
     el("legendTitle").title = el("legendTitle").dataset.means;
     el("steadyRow").hidden = mode !== "anomaly";
@@ -1358,8 +1387,8 @@
     el("legendRamp").className = "ramp " + (L.ramp || "raw");
     el("legLo").textContent = L.lo || "";
     el("legHi").textContent = L.hi || "";
-    state.cap = noBase ? "The 28-day normals did not load, so nothing here can be called unusual." : (L.cap || "");
-    oldNote();
+    state.cap = L.cap || "";
+    dayNote();
     meaning(null);
     // the quiet carpet is not drawn in Coverage mode, so its key row goes too
     const qRow = document.querySelector("#legend .swatch.quiet");
@@ -1374,14 +1403,23 @@
     syncBars();                              // the key's height changes with the mode
     requestAnimationFrame(placeControls);
   }
-  const hasNormals = () => Object.keys(state.baselines).length > 0;
-  // There is one normal per cell, from its latest days (pipeline/baselines.py), so
-  // in the anomaly view an older day is judged out of its own time: say so.
-  function oldNote() {
-    const days = state.manifest.days, note = el("oldNote"), was = note.hidden;
-    note.hidden = state.mode !== "anomaly" || !hasNormals() || state.idx >= days.length - state.baseDays;
-    note.textContent = note.hidden ? "" : `${days[state.idx]} is judged against this area's latest readings, not its own time.`;
-    if (was !== note.hidden) { syncBars(); requestAnimationFrame(placeControls); }
+  // In the anomaly view, a line for a day that cannot be compared, or only in
+  // part: its scores did not load, or the archive had only just begun.
+  function dayNote() {
+    const days = state.manifest.days, day = days[state.idx], entry = state.dayCache.get(day);
+    const note = el("dayNote"), was = note.textContent;
+    let say = "";
+    if (state.mode === "anomaly" && entry) {
+      if (state.comparing === day) say = state.compareSlow ? `loading comparison for ${day}` : "";
+      else if (!entry.scored) say = `no comparison loaded for ${day}`;
+      else if (state.idx < state.baseWindow) {
+        const cells = entry.records.filter((r) => r.n_aircraft >= state.floor), none = cells.filter((r) => r.z == null).length;
+        say = `The archive starts on ${days[0]}, so ${none === cells.length ? "no measured cell has" : Math.round(100 * none / cells.length) + "% of measured cells do not have"} enough earlier days to tell.`;
+      }
+    }
+    note.textContent = say;
+    note.hidden = !say;
+    if (was !== say) { syncBars(); requestAnimationFrame(placeControls); }
   }
   // Tap a name in the key, or a figure beside the date, and its meaning takes the
   // line under the key; tap it again and the line goes back.
@@ -1521,11 +1559,10 @@
 
   // ---------- boot ----------
   async function boot() {
-    const [manifest, baselines, regionsGeo, regions, events, airspaceGeo, airspace, trend] =
+    const [manifest, regionsGeo, regions, events, airspaceGeo, airspace, trend] =
       await Promise.all([
         // the page cannot open without this one, so it gets a second try
         getJSON("data/manifest.json", 20000).catch(() => getJSON("data/manifest.json", 20000)),
-        getJSON("data/baselines.json").catch(() => ({ hexes: {}, std_floor: 0.02 })),
         getJSON("content/regions.geojson").catch(() => ({ type: "FeatureCollection", features: [] })),
         getJSON("content/regions.json").catch(() => ({ regions: [] })),
         getJSON("content/events.json").catch(() => ({ events: [] })),
@@ -1535,13 +1572,12 @@
       ]);
     state.manifest = manifest;
     state.trend = trend.series || [];
-    state.baselines = baselines.hexes || {};
-    state.stdFloor = baselines.std_floor || 0.02;
     state.anomalyClip = manifest.anomaly_clip || 4;
     state.floor = manifest.min_aircraft_floor || 5;
     state.quietMax = manifest.quiet_max || state.quietMax;
     state.unusualZ = manifest.unusual_z || state.unusualZ;
-    state.baseDays = baselines.window_days || state.baseDays;
+    state.baseWindow = manifest.baseline_window_days || state.baseWindow;
+    state.baseMaxAge = manifest.baseline_max_age_days || state.baseMaxAge;
     state.regionsGeo = regionsGeo;
     state.regions = Object.fromEntries((regions.regions || []).map((r) => [r.id, r]));
     state.events = events.events || [];

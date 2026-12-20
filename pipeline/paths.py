@@ -11,7 +11,7 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def repo_path(*parts: str) -> str:
     """Join path parts onto the repo root.
 
-    Accepts either a single pre-joined relative path ("data/baselines.json") or
+    Accepts either a single pre-joined relative path ("data/manifest.json") or
     individual components ("data", "daily", "x.json").
     """
     if len(parts) == 1:
@@ -25,7 +25,7 @@ def atomic_write_bytes(path: str, data: bytes) -> None:
     Write to a sibling temp file, flush + fsync, then ``os.replace`` it into
     place (an atomic rename on the same filesystem). A crash or Ctrl-C mid-write
     leaves the temp file behind, never a truncated target — so a committed
-    aggregate (manifest.json, baselines.json, a daily .gz) is never half-written
+    aggregate (manifest.json, a daily or score .gz) is never half-written
     and read back as corrupt. The temp file is removed if the write fails.
     """
     d = os.path.dirname(path) or "."

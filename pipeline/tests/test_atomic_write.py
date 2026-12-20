@@ -1,7 +1,7 @@
 """atomic_write_bytes: writes land whole or not at all.
 
 Guards the crash-safety invariant — a committed aggregate (manifest.json,
-baselines.json, a daily .gz) is never left truncated by a crash/Ctrl-C mid-write,
+a daily or score .gz) is never left truncated by a crash/Ctrl-C mid-write,
 and a failed write never clobbers the previous good file or leaks a temp file.
 """
 from __future__ import annotations

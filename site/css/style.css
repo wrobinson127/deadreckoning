@@ -884,8 +884,8 @@ figure.chart .src { display: block; margin-top: 4px; font-size: 12px; color: var
 .trend-label { letter-spacing: 0; text-transform: none; }
 /* no day on the map: the key must not read its bare ground as "no aircraft seen" */
 .scrubber.noday .swatch-row { visibility: hidden; }
-.old-note { flex-basis: 100%; margin: 0; color: var(--warn); }
-.old-note[hidden], .scrubber.noday .old-note { display: none; }
+.day-note { flex-basis: 100%; margin: 0; color: var(--warn); }
+.day-note[hidden], .scrubber.noday .day-note { display: none; }
 .trend-head.none .trend-label { color: var(--warn); }
 .track-wrap { height: 112px; margin: 0; }
 .trend-svg { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; }

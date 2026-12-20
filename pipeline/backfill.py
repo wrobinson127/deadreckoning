@@ -1,5 +1,5 @@
 """
-Backfill a range of UTC days, then recompute baselines and region series once.
+Backfill a range of UTC days, then recompute scores and region series once.
 
     python -m pipeline.backfill 2026-06-30 2026-07-13    # inclusive range
     python -m pipeline.backfill 2026-07-13               # single day
@@ -80,7 +80,7 @@ def main(argv=None) -> int:
                     help="pause (don't start a new day) if free disk on the scratch volume "
                          "falls below this many GB")
     ap.add_argument("--no-derived", action="store_true",
-                    help="skip baselines/region recompute (do it once at the end of a larger job)")
+                    help="skip score/region recompute (do it once at the end of a larger job)")
     ap.add_argument("--catchup", type=int, nargs="?", const=C.NIGHTLY_CATCHUP_DAYS, default=0,
                     help="also retry N days before the start day (bare flag = "
                          "config.NIGHTLY_CATCHUP_DAYS); present days skip")
@@ -130,8 +130,8 @@ def main(argv=None) -> int:
             print(f"[FAIL] {day}: {e}", file=sys.stderr)
 
     if not args.no_derived and (done or args.force):
-        print("recomputing baselines + region series + site data ...")
-        baselines.write_baselines()
+        print("recomputing scores + region series + site data ...")
+        baselines.write_scores()
         regions.build_region_series()
         build_site_data.build_all()
 

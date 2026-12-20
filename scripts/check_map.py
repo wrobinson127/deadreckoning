@@ -10,7 +10,8 @@
   2. A day that fails to load, or is slow, leaves no other day's cells or count
      under its date, and the line by the date says so.
   3. The curve and the event pins stay put whatever the day's count.
-  4. In the anomaly view, a day older than the normals it is judged by says so.
+  4. In the anomaly view, each cell is drawn by its own score for that day, and a
+     day with no scores, or only some, says so and flags nothing it cannot score.
   5. A request that stalls ends in a map or a message, never an endless loader.
 """
 import functools
@@ -24,7 +25,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from pipeline.config import BASELINE_WINDOW_DAYS, QUIET_MAX  # noqa: E402
+from pipeline.config import QUIET_MAX, UNUSUAL_Z  # noqa: E402
 
 JS = open(os.path.join(ROOT, "site", "js", "app.js"), encoding="utf-8").read()
 DEGRADED_OP = float(re.search(r"const DEGRADED_OP = ([0-9.]+);", JS).group(1))
@@ -60,6 +61,22 @@ CELLS = """async ([quietMax]) => {
     else { out.quiet++; if (s.q !== 1) out.bare++; }
   }
   out.carpet = JSON.stringify(__drMap.getPaintProperty("hex-quiet", "fill-opacity"));
+  return out;
+}"""
+# the degraded cells as drawn, against the day's score file
+SCORED = """async ([quietMax, unusual]) => {
+  const day = document.getElementById("mapDate").textContent;
+  const get = async (u) => { const r = await fetch(u); return JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).text()); };
+  const recs = await get(`data/daily/${day}.json.gz`), z = await get(`data/scores/${day}.json.gz`).then((s) => s.z, () => []);
+  const out = { flagged: 0, grey: 0, greened: 0, wrong: 0, noScore: 0 };
+  recs.forEach((c, i) => {
+    if (c.n_aircraft < 5 || c.bad_ratio < quietMax) return;
+    const s = __drMap.getFeatureState({ source: "hexes", id: c.hex }), grey = s.op === 0.5 && !s.ex && ["#9a8f82", "#857b70"].includes(s.c);
+    out[grey ? "grey" : "flagged"]++;
+    if (s.q) out.greened++;
+    if (z[i] == null) out.noScore++;
+    if (grey === (z[i] != null && z[i] >= 10 * unusual)) out.wrong++;
+  });
   return out;
 }"""
 KEY = """() => [...document.querySelectorAll("#legend .means")].filter((e) => e.offsetParent).map((e) => e.innerText.trim())"""
@@ -109,7 +126,7 @@ def main():
             pg.wait_for_timeout(1500)
             newest = pg.inner_text("#mapDate")
 
-            for mode, title in (("raw", "Aircraft with degraded GPS"), ("anomaly", "Anomaly vs baseline"), ("coverage", "Aircraft per cell")):
+            for mode, title in (("raw", "Aircraft with degraded GPS"), ("anomaly", "Anomaly vs normal"), ("coverage", "Aircraft per cell")):
                 pg.evaluate("m => document.querySelector(`[data-mode=${m}]`).click()", mode)
                 pg.wait_for_timeout(700)
                 c = pg.evaluate(CELLS, [QUIET_MAX])
@@ -121,20 +138,38 @@ def main():
                 check(f"{mode}: the key on screen names the view and its cells {at}",
                       has(title) and has("too few aircraft") and has("no aircraft seen")
                       and has("watched & quiet") == (mode != "coverage") and has("degraded, not flagged") == (mode == "anomaly"), key)
-            # one normal per cell, from its latest readings: older days say so
-            every = pg.evaluate("async () => (await (await fetch('data/manifest.json')).json()).days")
-            edge = len(every) - BASELINE_WINDOW_DAYS
+            # each day by its own scores; the first days have none, the next few weeks some
             pg.evaluate("document.querySelector('[data-mode=anomaly]').click()")
-            said = {}
-            for d in (every[edge - 1], every[edge], "2024-06-01"):
+            note = lambda: pg.is_visible("#dayNote") and pg.inner_text("#dayNote") or ""
+            for d, says in (("2024-06-01", ""), (newest, ""), ("2023-02-20", "so no measured cell has enough earlier days"), ("2023-02-23", "% of measured cells do not have enough earlier days")):
                 go(pg, d)
                 settled(pg)
-                said[d] = pg.is_visible("#oldNote") and pg.inner_text("#oldNote") or ""
-            check(f"a day older than the normals says so {at}",
-                  list(said.values()) == [f"{every[edge - 1]} is judged against this area's latest readings, not its own time.", "",
-                                          "2024-06-01 is judged against this area's latest readings, not its own time."], said)
+                s = pg.evaluate(SCORED, [QUIET_MAX, UNUSUAL_Z])
+                check(f"{d} is drawn by its own scores {at}", s["wrong"] == 0 and (s["flagged"] > 50) == (d > "2023-03") and s["grey"] > 0, s)
+                check(f"{d}: the line about its normals {at}", (says in note() and "2023-02-16" in note()) if says else note() == "", note())
+            # a score file that is missing, or was made from another version of the day
+            other = open(os.path.join(ROOT, "data", "scores", "2024-05-01.json.gz"), "rb").read()
+            for d, how in (("2024-06-03", lambda r: r.abort()), ("2024-06-04", lambda r: r.fulfill(body=other))):
+                pg.route(f"**/scores/{d}*", how)
+                go(pg, d)
+                settled(pg)
+                s = pg.evaluate(SCORED, [QUIET_MAX, UNUSUAL_Z])
+                check(f"a day without its scores says so and flags nothing {at}",
+                      note() == f"no comparison loaded for {d}" and s["flagged"] == 0 and s["greened"] == 0 and s["grey"] > 100, [note(), s])
             pg.evaluate("document.querySelector('[data-mode=raw]').click()")
-            check(f"the degraded view needs no such line {at}", not pg.is_visible("#oldNote"))
+            check(f"the degraded view needs no such line {at}", note() == "")
+            # switching to the view while the day's scores stall
+            pg.route("**/scores/2024-06-05*", lambda r: None)
+            go(pg, "2024-06-05")
+            settled(pg)
+            pg.evaluate("document.querySelector('[data-mode=anomaly]').click()")
+            for says in ("loading comparison for 2024-06-05", "no comparison loaded for 2024-06-05"):
+                try:
+                    pg.wait_for_function("(t) => document.getElementById('dayNote').textContent === t", arg=says, timeout=20000)
+                except Exception:
+                    pass
+                check(f"scores that stall: {says} {at}", note() == says, note())
+            pg.evaluate("document.querySelector('[data-mode=raw]').click()")
             go(pg, newest)
 
             pg.locator("#trendLabel").click()

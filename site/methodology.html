@@ -103,7 +103,7 @@
 
       <p>Other tools already map GPS interference, and <a href="https://gpsjam.org/" target="_blank" rel="noopener">GPSJam</a>'s daily maps go back to 14 February 2022. DeadReckoning was built around one question: how does today compare to what this place is normally like?</p>
 
-      <p>That comparison is the point of keeping an archive. For every cell on the map, DeadReckoning learns a baseline from its own recent history. On the anomaly layer, each day is measured against that baseline, so a region that is always degraded is marked as degraded but not unusual, while a sudden jump in a place that is usually clean stands out sharply, even when the raw numbers are modest. Interference means something different depending on where it happens, and only a record over time separates a place that is chronically noisy from one that just changed.</p>
+      <p>That comparison is the point of keeping an archive. For every cell and every date, DeadReckoning works out what was normal from that cell's own earlier days. On the anomaly layer, each day is measured against that normal, so a region that is always degraded is marked as degraded but not unusual, while a sudden jump in a place that is usually clean stands out sharply, even when the raw numbers are modest. Interference means something different depending on where it happens, and only a record over time separates a place that is chronically noisy from one that just changed.</p>
 
       <p>A record with context also prevents a basic error of reading. Heavy interference over a military test range in the American Southwest could be a scheduled exercise, published in advance. Over a contested border, it could be something else. The map attaches the context that is publicly known to each region and its events, so you can check it before deciding what a reading means.</p>
 
@@ -114,7 +114,7 @@
 
       <h2>The method</h2>
 
-      <p>Every reading on the map rests on a few explicit choices. An aircraft counts as degraded when its reported integrity crosses the point where its position is too loose to trust for navigation. A cell appears only when enough aircraft pass through it to make the reading meaningful. A cell earns a baseline only after enough days of history to establish its normal. Each threshold is set once and applied identically everywhere on the map, on every day.</p>
+      <p>Every reading on the map rests on a few explicit choices. An aircraft counts as degraded when its reported integrity crosses the point where its position is too loose to trust for navigation. A cell appears only when enough aircraft pass through it to make the reading meaningful. A cell gets a score only when it has enough recent days to establish its normal. Each threshold is set once and applied identically everywhere on the map, on every day.</p>
 
       <p>The full specifications, and how much the results move as each threshold changes, are set out <a href="#full-specifications">below</a>. What matters here is that the reasoning is on the table: the same rules, drawn the same way, everywhere, so the map can be examined rather than simply believed.</p>
 
@@ -311,15 +311,25 @@
       <a href="validation.html">Validation</a> page.</p>
 
       <h3>Baselines &amp; anomaly</h3>
-      <p>Chronic zones are interesting; <em>change</em> is more interesting. For each
-      hex we compute one baseline (mean and standard deviation of
-      <code>bad_ratio</code> over its most recent 28 qualifying days) and express each day as a
-      z-score: how many standard deviations above that normal the hex sits. The
-      default map view shows the raw ratio; a toggle shows this anomaly score. A hex
-      needs at least 7 qualifying days of history before it earns a baseline, and rarely
-      crossed cells have none. Every date is judged against each cell's most recent
-      28-day normal, so an old day is compared with each cell's latest readings,
-      not with its own time. The map says so on those days.</p>
+      <p>Chronic zones are interesting; <em>change</em> is more interesting. Each
+      reading is judged against that cell's own normal: the mean and standard deviation of
+      <code>bad_ratio</code> on its most recent days before that date with at least 5
+      aircraft. The score is how many standard deviations above that normal the cell sits.
+      The default map view shows the raw ratio; a toggle shows this anomaly score, and
+      flags a degraded cell that scores 1 or more.</p>
+      <p>Three limits decide which days count. They are judgment calls, so here is how far
+      the result moves with each, over the archive to 18 December 2026:</p>
+      <ul>
+        <li><strong>Up to 28 days, never the day itself.</strong> With 14 instead, 8.6% of
+        degraded readings would switch between flagged and not flagged; with 56, 7.5%.</li>
+        <li><strong>At least 7 days.</strong> With fewer there is no score: a degraded cell
+        is drawn grey, and its readout says "too few days to tell". That is 2.7% of degraded
+        readings. Asking for 14 would make it 5.2%.</li>
+        <li><strong>None more than 60 days before.</strong> At 90, 2.2% of degraded
+        readings would have no score, and 0.5% would switch between flagged and not flagged.</li>
+      </ul>
+      <p>The archive starts on 16 February 2023, so its first 7 days have no scores and the
+      next few weeks have gaps. The map says so on those days.</p>
 
       <h3>What this instrument cannot see</h3>
       <ul>
@@ -348,7 +358,7 @@
         pre-publication audit before it ships. No pass reviews its own author's
         summary.</li>
         <li><strong>Automated tests with regression guards.</strong> A suite of tests locks
-        the honesty rules in place: the majority-rule boundary, the baseline math,
+        the honesty rules in place: the majority-rule boundary, the math behind each cell's normal,
         parser filtering, draft gating, and a check that every listed day resolves to
         a present, well-formed artifact.</li>
         <li><strong>Deterministic pipeline.</strong> Re-running a day regenerates its

@@ -12,19 +12,21 @@ adsb.lol dump ─► pipeline/ ─► data/ ─► site/ (static MapLibre) ◄�
  (ODbL, raw,     stream+       committed   reads data/ + content/    (regions,
   deleted)       aggregate     aggregates  as static fetches          events)
                                   │
-                                  └► baselines.json + regions/*.json + manifest.json
+                                  └► scores/*.json.gz + regions/*.json + manifest.json
 board/  = self-contained kanban (LOCAL working tool, gitignored — not published)
 ```
 - **pipeline/** (Python 3.11+): `config.py` (ALL tunables) · `download.py`
   (resolve+fetch split-tar release, delete after) · `parse.py` (stream tar,
   airborne NIC points + callsign) · `aggregate.py` (per-hex daily + top-N
-  affected flights on degraded hexes) · `baselines.py` ·
+  affected flights on degraded hexes) · `baselines.py` (each
+  hex-day's normal and score; the one place the rule lives) ·
   `regions.py` (per-region series) · `build_site_data.py` (manifest + yaml→json)
   · `dailyio.py` (the one place the daily storage format lives)
   · `run_daily.py` / `backfill.py` (entrypoints) · `tests/`.
 - **data/** — committed **aggregates only**: `daily/YYYY-MM-DD.json.gz`
   (gzipped ~14×; the browser inflates each day via native `DecompressionStream`),
-  `baselines.json`, `regions/{id}.json`, `manifest.json`.
+  `scores/YYYY-MM-DD.json.gz` (anomaly scores, tied by hash to that day's daily file),
+  `regions/{id}.json`, `manifest.json`.
 - **content/** — `regions.yaml`+`regions.geojson`+`events.yaml`+`airspace.yaml`
   +`airspace.geojson` (authored, draft-flagged); `regions.json`/`events.json`/
   `airspace.json` are generated for the browser. Airspace zones use
@@ -64,7 +66,7 @@ pip install -r requirements.txt
 python -m pipeline.run_daily 2026-07-13            # one UTC day -> data/daily/
 python -m pipeline.backfill 2026-06-30 2026-07-13  # inclusive range (+ derived)
 python -m pipeline.backfill --last 14              # most recent 14 days (UTC)
-python -m pipeline.baselines                       # recompute data/baselines.json
+python -m pipeline.baselines                       # bring data/scores/ up to date
 python -m pipeline.regions                         # recompute region series
 python -m pipeline.build_site_data                 # manifest + content json
 python -m pytest pipeline/tests -q                 # run the test suite

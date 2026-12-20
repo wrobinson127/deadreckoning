@@ -13,7 +13,7 @@ integrity, that indicates GNSS interference in that airspace.
 Several tools already map GPS interference (GPSJam, Flightradar24's jamming
 map, SkAI's spoofing tracker), and GPSJam's daily maps go back to 14 February
 2022. This project is a scrubbable archive (seeded with a rolling recent window
-and built to grow toward multi-year) with per-hex baselines, anomaly scoring,
+and built to grow toward multi-year) with each day scored against every cell's own normal,
 named watch regions with analyst context, and curated event annotations.
 (Archive depth today is whatever has been backfilled; see `data/manifest.json`.)
 
@@ -25,7 +25,8 @@ attribution of cause lives only in region context profiles, with sources.
 
 ## What it shows
 - A world map of H3 hexes colored by **degraded-aircraft share**, with a toggle to
-  anomaly score (deviation from each hex's own most recent 28-day baseline).
+  anomaly score (deviation from each hex's own normal: its days with enough aircraft before
+  that date, 7 to 28 of them, none more than 60 days before).
 - A **date scrubber** with play, spanning the available archive.
 - **Honest uncertainty as a feature**: every hex carries sample counts and a
   confidence tier. Low-sample hexes render visibly distinct: you can always
@@ -48,12 +49,12 @@ reports. Full detail, thresholds, and their sensitivity: **`docs/METHODOLOGY.md`
 adsb.lol dump ──► pipeline/ ──► data/ ──► site/ (static, MapLibre)
   (ODbL, raw,      stream-parse   committed    reads data/ + content/
    deleted after)  aggregate      aggregates   as static fetches
-                   baselines      only
+                   score          only
 content/ (regions.yaml, events.yaml, geojson) ─┘
 ```
 - `pipeline/`: Python. `config.py` holds **all** tunables. `run_daily.py`
   processes one UTC day → `data/daily/YYYY-MM-DD.json.gz`; `backfill.py` a range;
-  `baselines.py` recomputes `data/baselines.json`, `regions.py` the per-region
+  `baselines.py` scores each day against normal → `data/scores/YYYY-MM-DD.json.gz`, `regions.py` the per-region
   series, `build_site_data.py` the manifest + content JSON.
 - `data/`: committed **aggregates only**. Never raw traces (see `.gitignore`).
 - `content/`: named regions + curated events (sourced analyst layer).
@@ -66,7 +67,7 @@ content/ (regions.yaml, events.yaml, geojson) ─┘
 pip install -r requirements.txt
 python -m pipeline.run_daily 2026-07-13          # process one UTC day
 python -m pipeline.backfill 2026-06-30 2026-07-13 # process a date range
-python -m pipeline.baselines                       # recompute data/baselines.json
+python -m pipeline.baselines                       # bring data/scores/ up to date
 python -m pipeline.regions                          # recompute per-region series
 python -m pipeline.build_site_data                  # manifest + content JSON
 python -m pytest pipeline/tests -q                 # run tests

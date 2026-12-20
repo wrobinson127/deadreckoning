@@ -19,15 +19,18 @@ def test_manifest_carries_the_config_limits():
         assert m["quiet_max"] == C.QUIET_MAX
         assert m["unusual_z"] == C.UNUSUAL_Z
         assert m["min_aircraft_floor"] == C.MIN_AIRCRAFT_FLOOR
+        assert [m[f"baseline_{k}_days"] for k in ("window", "min", "max_age")] == \
+            [C.BASELINE_WINDOW_DAYS, C.BASELINE_MIN_DAYS, C.BASELINE_MAX_AGE_DAYS]
 
 
 def test_app_reads_the_manifest_and_its_fallbacks_agree():
     js = _read("site", "js", "app.js")
     for name, key, value in (("quietMax", "quiet_max", C.QUIET_MAX), ("unusualZ", "unusual_z", C.UNUSUAL_Z),
-                             ("floor", "min_aircraft_floor", C.MIN_AIRCRAFT_FLOOR)):
+                             ("floor", "min_aircraft_floor", C.MIN_AIRCRAFT_FLOOR),
+                             ("baseWindow", "baseline_window_days", C.BASELINE_WINDOW_DAYS),
+                             ("baseMaxAge", "baseline_max_age_days", C.BASELINE_MAX_AGE_DAYS)):
         assert f"state.{name} = manifest.{key}" in js
         assert float(re.search(rf"^    {name}: ([0-9.]+),", js, re.M).group(1)) == value
-    assert float(re.search(r"^    baseDays: ([0-9]+),", js, re.M).group(1)) == C.BASELINE_WINDOW_DAYS
     assert "QUIET_MAX" not in js and "UNUSUAL_Z" not in js
 
 
@@ -39,7 +42,16 @@ def test_static_picture_uses_the_same_limits():
 
 
 def test_the_words_match_the_limits():
-    assert C.QUIET_MAX == 0.1 and C.BASELINE_WINDOW_DAYS == 28, "the key and Methodology say 1 in 10 and 28-day"
+    assert C.QUIET_MAX == 0.1 and C.UNUSUAL_Z == 1 and C.MIN_AIRCRAFT_FLOOR == 5
     for page in ("index.html", "methodology.html"):
         text = " ".join(_read("site", page).split())
-        assert "fewer than 1 in 10" in text and "most recent 28-day normal" in text
+        assert "fewer than 1 in 10" in text
+    assert f"(fewer than {C.BASELINE_MIN_DAYS} in the {C.BASELINE_MAX_AGE_DAYS} before)" in " ".join(_read("site", "index.html").split())
+    for words in (f"Up to {C.BASELINE_WINDOW_DAYS} days, never the day itself", f"At least {C.BASELINE_MIN_DAYS} days",
+                  f"None more than {C.BASELINE_MAX_AGE_DAYS} days before", f"its first {C.BASELINE_MIN_DAYS} days have no scores"):
+        assert words in text, words
+
+
+def test_nothing_reads_the_old_single_normal():
+    for f in ("site/js/app.js", "pipeline/backfill.py", "pipeline/deep_backfill.py", "analysis/analyze.py", "README.md", "CLAUDE.md"):
+        assert "baselines.json" not in _read(*f.split("/")), f
