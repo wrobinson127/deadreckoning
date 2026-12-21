@@ -8382,6 +8382,12 @@
       "measured": 25769,
       "degraded": 8732,
       "strong": 329
+    },
+    {
+      "date": "2026-12-20",
+      "measured": 25720,
+      "degraded": 8613,
+      "strong": 304
     }
   ]
 }
