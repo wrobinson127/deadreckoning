@@ -12,10 +12,10 @@ integrity, that indicates GNSS interference in that airspace.
 
 Several tools already map GPS interference (GPSJam, Flightradar24's jamming
 map, SkAI's spoofing tracker), and GPSJam's daily maps go back to 14 February
-2022. This project is a scrubbable archive (seeded with a rolling recent window
-and built to grow toward multi-year) with each day scored against every cell's own normal,
+2022. This project is a scrubbable daily archive from 16 February 2023,
+with each day scored against every cell's own normal,
 named watch regions with analyst context, and curated event annotations.
-(Archive depth today is whatever has been backfilled; see `data/manifest.json`.)
+(`data/manifest.json` lists every day it holds.)
 
 **This is an instrument, not an accusation.** It shows *where navigation
 integrity degrades*, with honest uncertainty. It does not assert "jamming by X":
