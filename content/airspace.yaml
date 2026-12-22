@@ -52,7 +52,7 @@ zones:
       Western carriers are barred from and avoid Russian airspace, and volunteer
       ADS-B receivers thin out east of the EU, so coverage here is sparse rather
       than absent. The visible Moscow-area blooms are domestic and Asian/Gulf
-      carriers that still overfly — interference reads only where aircraft are
+      carriers that still overfly. Interference reads only where aircraft are
       actually seen.
     sources:
       - title: "The Flying Engineer — Russian airspace ban: airlines, routes & impact"
@@ -71,7 +71,7 @@ zones:
     since: "2023-04-15"
     note: >-
       Sudanese airspace has been closed to civil traffic (bar humanitarian and
-      evacuation flights) since the April 2023 civil war — a data gap, not calm.
+      evacuation flights) since the April 2023 civil war, so this is a data gap, not calm.
     sources:
       - title: "Ops.Group — Sudan airspace closed"
         url: "https://ops.group/blog/military-coup-sudan-airspace-closed/"
@@ -86,8 +86,8 @@ zones:
     since: "2014"   # year-precision: civil-conflict onset; sources support the year, not a day
     note: >-
       EASA advises against flying over Libya at all levels except coastal
-      approaches from the sea, so interior traffic — and therefore coverage — is
-      thin.
+      approaches from the sea, so interior traffic is thin, and so is
+      coverage.
     sources:
       - title: "EASA CZIB-2017-02 — Airspace of Libya"
         url: "https://www.easa.europa.eu/en/domains/air-operations/czibs/czib-2017-02r19"
@@ -107,10 +107,10 @@ zones:
       A recurring, announced US Navy GPS-testing range; China Lake's
       GPS-interference tests are documented in FAA advisories and press. Such
       tests degrade GPS for airborne aircraft (ground users are unaffected) over a
-      footprint that widens with altitude — on a representative FAA advisory,
-      roughly a 253 nm radius at 50 ft AGL out to about 476 nm (≈950 nm across)
-      near 40,000 ft. Benign, scheduled, announced in advance — not interference
-      from closed or avoided airspace.
+      footprint that widens with altitude. On a representative FAA advisory it
+      runs from roughly a 253 nm radius at 50 ft AGL out to about 476 nm (≈950 nm across)
+      near 40,000 ft. The tests are benign, scheduled and announced in advance, not
+      interference from closed or avoided airspace.
     sources:
       - title: "IEEE Spectrum — FAA Files Reveal a Surprising Threat to Airline Safety: the US Military's GPS Tests"
         url: "https://spectrum.ieee.org/faa-files-reveal-a-surprising-threat-to-airline-safety-the-us-militarys-gps-tests"
@@ -142,12 +142,12 @@ zones:
     since: "2018"   # FAA SFAR 79 codification (NOT 2020 — the instrument predates it)
     region_id: korea   # cross-links the zone card to the `korea` region
     note: >-
-      Civil traffic over North Korea is minimal — the FAA prohibits US operators
+      Civil traffic over North Korea is minimal because the FAA prohibits US operators
       throughout the Pyongyang FIR (SFAR 79) and most states avoid it over
-      unannounced missile launches — so volunteer ADS-B coverage inside the
+      unannounced missile launches, so volunteer ADS-B coverage inside the
       country is effectively nil. It is the archive's starkest sensor desert:
       North Korea is a named interference actor here (see the korea region), yet
-      its own territory shows nothing — the jamming is observable only where the
+      its own territory shows nothing, because the jamming is observable only where the
       sensors are, in South Korean airspace.
     sources:
       - title: "14 CFR 91.1615 (SFAR 79) — Prohibition against certain flights in the Pyongyang FIR"
@@ -179,9 +179,9 @@ zones:
     type: reduced_coverage
     since: "2015"   # Houthi conflict; intensified 2024-2026
     note: >-
-      Yemeni airspace is avoided under active-conflict advisories — the FAA
+      Yemeni airspace is avoided under active-conflict advisories. The FAA
       prohibits US operators over the landmass (SFAR 115) and EASA rates the Sanaa
-      FIR high-risk at all altitudes — so the interior stays dark while the
+      FIR high-risk at all altitudes, so the interior stays dark while the
       adjacent Red Sea shows bright offshore interference: signal where the
       sensors are, blindness where they are not.
     sources:
@@ -198,9 +198,9 @@ zones:
     since: "2020"   # FAA SFAR 117 baseline; episodic full closures during 2025-2026 escalations
     note: >-
       A longstanding FAA prohibition covers the entire Tehran FIR (SFAR 117, since
-      2020 — its rationale explicitly cites GPS and communications jammers), and
-      the airspace has been intermittently closed during the 2025-2026
-      escalations. Coverage here is thin and episodic — never a stable
+      2020), and its rationale explicitly cites GPS and communications jammers. The
+      airspace has been intermittently closed during the 2025-2026
+      escalations. Coverage here is thin and episodic, never a stable
       open/closed state.
     sources:
       - title: "14 CFR 91.1617 (SFAR 117) — Prohibition against certain flights in the Tehran FIR"

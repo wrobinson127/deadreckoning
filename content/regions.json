@@ -40,8 +40,8 @@
       ],
       "context": {
         "typical_causes": "Concentrated GNSS jamming and spoofing emanating from the Kaliningrad exclave, degrading navigation integrity for aircraft and vessels in the surrounding airspace and Gulf of Gdansk approaches.",
-        "known_actors": "A 2025 international triangulation study (reported by Defense News) pinpointed two coastal source locations inside Kaliningrad to about one-kilometer precision — near the Okunevo antenna site and the Baltiysk harbor area — both associated with Russian electronic-warfare units. The EU's 15 July 2025 listing of the 841st Separate Electronic Warfare Center names the Kaliningrad region explicitly.",
-        "interpretation_notes": "This is the emitter neighborhood, not just an affected area — the most specific public attribution of any region in this archive. Even so, the published triangulation covers a handful of dated events, not every signal; do not over-generalize \"the source is X\" to all Baltic degradation. Use this region to anchor emitter-side analysis; use `baltic` for the wider affected footprint.",
+        "known_actors": "A 2025 international triangulation study (reported by Defense News) pinpointed two coastal source locations inside Kaliningrad to about one-kilometer precision, near the Okunevo antenna site and the Baltiysk harbor area. Both are associated with Russian electronic-warfare units. The EU's 15 July 2025 listing of the 841st Separate Electronic Warfare Center names the Kaliningrad region explicitly.",
+        "interpretation_notes": "This is the emitter neighborhood, not just an affected area, and it has the most specific public attribution of any region in this archive. Even so, the published triangulation covers a handful of dated events, not every signal; do not over-generalize \"the source is X\" to all Baltic degradation. Use this region to anchor emitter-side analysis; use `baltic` for the wider affected footprint.",
         "sources": [
           {
             "title": "Defense News — Researchers home in on origins of Russia's Baltic GPS jamming",
@@ -96,7 +96,7 @@
       "context": {
         "typical_causes": "Widespread GNSS spoofing degrades navigation integrity for aircraft transiting between Turkey, Cyprus and the Levant, with flight management systems reporting false positions (e.g., near Beirut or Cairo) hundreds of nautical miles from the true track. Cyprus logged thousands of spoofing incidents over a two-month window.",
         "known_actors": "Reporting and expert analysis largely point to spoofing originating from northern Israel spilling across the sea, rather than from Cyprus itself (per Forbes / OPSGROUP reporting summarized in trade press). See the `levant` region for the more specific source attribution.",
-        "interpretation_notes": "This region is mostly a SPILLOVER footprint of Levant emitters, not an independent source. Read degradation here together with `levant`; rising counts often reflect the same emitter reaching farther, not a new actor. Spoofing (false-but-confident position) is more dangerous to interpret than jamming (signal loss) — flag whether the underlying report is loss-of-signal or position-capture.",
+        "interpretation_notes": "This region is mostly a SPILLOVER footprint of Levant emitters, not an independent source. Read degradation here together with `levant`; rising counts often reflect the same emitter reaching farther, not a new actor. Spoofing (false-but-confident position) is more dangerous to interpret than jamming (signal loss), so flag whether the underlying report is loss-of-signal or position-capture.",
         "sources": [
           {
             "title": "Forbes (Eric Tegler) — GPS Spoofing in the Middle East Is Now Capturing Avionics",
@@ -121,7 +121,7 @@
       "context": {
         "typical_causes": "Intense GNSS spoofing over Israel/Lebanon degrades navigation integrity for civil aviation across the region; reporting says spoofing rose sharply after the start of the Gaza war in October 2023 and later spread to central Israel (Tel Aviv/Jerusalem area).",
         "known_actors": "Widely attributed to Israeli defensive electronic warfare intended to disrupt missile/drone targeting; the IDF acknowledged restricting GPS near the northern border on 15 Oct 2023 (per NPR / Times of Israel). University of Texas researchers (Humphreys/Clements) said they were \"highly confident\" one major spoofing source was Ein Shemer Airfield near Hadera (per Times of Israel citing NYT).",
-        "interpretation_notes": "Adversarial in mechanism but DEFENSIVE in intent — an important nuance for this archive: the same NIC-degradation signature as Baltic/Black Sea, but the attributed motive is self-protection, not offensive interference. Interpretation should say \"attributed to Israeli defensive EW,\" never assert it flatly. Effects are regional and bleed into `eastern-med`.",
+        "interpretation_notes": "Adversarial in mechanism but DEFENSIVE in intent, which is an important nuance for this archive. It has the same NIC-degradation signature as Baltic/Black Sea, but the attributed motive is self-protection, not offensive interference. Interpretation should say \"attributed to Israeli defensive EW,\" never assert it flatly. Effects are regional and bleed into `eastern-med`.",
         "sources": [
           {
             "title": "NPR — Israel's GPS spoofing deters strikes, disrupts planes and apps",
@@ -146,7 +146,7 @@
       "context": {
         "typical_causes": "GNSS jamming and spoofing degrade navigation integrity for shipping and aircraft in and around the Strait of Hormuz, at times leaving vessels displaying impossible positions (over land, over airports). Interference surged sharply following the June 2025 Israel-Iran conflict and again during escalation in early 2026, affecting well over a thousand vessels per maritime-intelligence firms.",
         "known_actors": "Attribution is contested. Some reporting says the strait spoofing is \"almost certainly\" Iran's doing; other researchers attribute much of the surge to non-Iranian systems around the Gulf (Israeli, US and NATO) (per Scientific American / CNN / Windward). Treat attribution here as genuinely unsettled.",
-        "interpretation_notes": "The MOST attribution-ambiguous region in the archive — a crowded electromagnetic environment where multiple state actors plausibly emit. Resist single-actor framing; present the competing attributions side by side. Degradation tracks conflict tempo closely, so date-align interference with documented events in this region and `red-sea` (events.yaml) before drawing conclusions.",
+        "interpretation_notes": "The MOST attribution-ambiguous region in the archive: a crowded electromagnetic environment where multiple state actors plausibly emit. Resist single-actor framing; present the competing attributions side by side. Degradation tracks conflict tempo closely, so date-align interference with documented events in this region and `red-sea` (events.yaml) before drawing conclusions.",
         "sources": [
           {
             "title": "Scientific American — GPS Spoofing Is Scrambling Ships in the Strait of Hormuz",
@@ -176,7 +176,7 @@
       "context": {
         "typical_causes": "GNSS jamming and spoofing degrade navigation integrity for shipping in the Red Sea corridor amid the broader Houthi-related shipping crisis; interference has been linked to at least one grounding (the container ship MSC Antonia near Jeddah on 10 May 2025). Levels spiked during the June 2025 Iran-Israel conflict and remained sporadic thereafter.",
         "known_actors": "Attribution is uncertain. Reporting frames much of the interference as a side effect of military jammers near the conflict zone rather than a single confirmed actor; the MSC Antonia grounding is described as a SUSPECTED spoofing/jamming case, not a proven one (per Maritime Executive / gCaptain / S&P Global).",
-        "interpretation_notes": "Treat Red Sea interference as conflict spillover with no clean attribution. The MSC Antonia grounding is a valuable *effect* datapoint but its causal link to GNSS interference is inferred, not confirmed — phrase it as suspected. Overlaps heavily with `persian-gulf` in tempo; analyze them together.",
+        "interpretation_notes": "Treat Red Sea interference as conflict spillover with no clean attribution. The MSC Antonia grounding is a valuable *effect* datapoint but its causal link to GNSS interference is inferred, not confirmed, so phrase it as suspected. Overlaps heavily with `persian-gulf` in tempo; analyze them together.",
         "sources": [
           {
             "title": "The Maritime Executive — MSC Containership Aground in Red Sea is a Possible Victim of GPS Jamming",
@@ -226,7 +226,7 @@
       "context": {
         "typical_causes": "GNSS jamming degrades navigation integrity for civil aircraft and ships near the inter-Korean maritime border (Northern Limit Line) and around Incheon; South Korea's military reported hundreds of aircraft and ships affected in a late-May/early-June 2024 episode and further incidents in November 2024.",
         "known_actors": "South Korea's Joint Chiefs of Staff attributed the jamming to North Korea (per Al Jazeera / Korea Times / GPS World). Attribution here rests on the ROK government's public assessment.",
-        "interpretation_notes": "A relatively CONTAINED, episodic pattern compared with the chronic European/Middle-East zones: interference clusters in short bursts near the NLL rather than persisting for months. ADS-B coverage is dense around Incheon, so effects are well observed. Attribution is single-source (ROK JCS) — report it as the ROK assessment, not independently confirmed.",
+        "interpretation_notes": "A relatively CONTAINED, episodic pattern compared with the chronic European/Middle-East zones: interference clusters in short bursts near the NLL rather than persisting for months. ADS-B coverage is dense around Incheon, so effects are well observed. Attribution is single-source (ROK JCS), so report it as the ROK assessment, not independently confirmed.",
         "sources": [
           {
             "title": "Al Jazeera — South Korea's military blames North Korea for GPS signal 'jamming attack'",
