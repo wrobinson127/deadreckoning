@@ -306,7 +306,10 @@ def main():
             check(f"a day that is not in the archive says so {at}", again.get_attribute("#mapDate", "data-day") == newest and "no data for 5 May 2026" in again.inner_text("#toast"), again.inner_text("#toast"))
             again.close()
             pg.click("#roClose")
-            pg.wait_for_timeout(500)
+            try:
+                pg.wait_for_function("() => !location.search", timeout=8000)
+            except Exception:
+                pass   # the check below reports it
             check(f"the plain view has the plain address {at}", pg.url == url, pg.url)
 
             # a day that fails
