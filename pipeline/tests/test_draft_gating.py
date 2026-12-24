@@ -22,7 +22,7 @@ from pipeline.paths import repo_path
 
 _REGIONS_JSON = repo_path("content", "regions.json")
 _APP_JS = repo_path("site", "js", "app.js")
-_DRAFT_LITERAL = "DRAFT: pending author review"
+_DRAFT_LITERAL = "Draft, not yet reviewed by the author"
 
 
 def test_regions_content_is_approved():
@@ -44,10 +44,10 @@ def test_region_draft_badge_is_gated_not_hardcoded():
 
     # The DRAFT literal must appear, and every statement that assigns it to
     # innerHTML must be PREVIEW-gated. Guard against the old unconditional form
-    # `body.innerHTML = `<span class="draft-tag">DRAFT ...`.
+    # `body.innerHTML = `<p class="draft-tag">Draft ...`.
     assert _DRAFT_LITERAL in src, "expected the region draft badge literal to still exist"
     unconditional = re.search(
-        r"innerHTML\s*=\s*`<span class=\"draft-tag\">DRAFT", src
+        r"innerHTML\s*=\s*`<\w+ class=\"draft-tag\">Draft", src
     )
     assert unconditional is None, (
         "region draft badge is assigned unconditionally — it must be gated on "

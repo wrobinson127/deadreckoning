@@ -17,7 +17,7 @@
       glow: "#ffdf8f",
       hatch: "rgba(150,165,180,0.9)",
       airspace: "#b39ddb",
-      cityDot: "#9aa6b2",
+      cityDot: "#9aa6b2", selected: "#ffffff",
       // Basemap layer ids differ per style (OpenFreeMap dark vs positron): the
       // Cities / Regional-borders toggles and label curation must target the
       // right ids per theme or they silently no-op.
@@ -37,7 +37,7 @@
       glow: "#d8531c",
       hatch: "rgba(40,52,68,0.5)",
       airspace: "#6d4fb0",
-      cityDot: "#5a6470",
+      cityDot: "#5a6470", selected: "#182430",
       cityLayers: ["label_city", "label_city_capital", "label_town"],
       adminLayer: "boundary_3",
       // positron's boundary_3 is minzoom 8 + near-white (hsl 0,0%,70%): invisible
@@ -70,9 +70,6 @@
   // so measured-but-quiet hexes get a faint "watched airspace" carpet — a
   // whisper that must never compete with a real bloom. Tune against the
   // 2026-07-13 frame with the GPSJam green carpet as the *semantic* benchmark.
-  const QUIET_FILL = "#6aa79c";  // desaturated teal; luminance-separated from bg so
-                                 // it stays legible under color-vision deficiency
-  const QUIET_OP = 0.14;         // faint "watched" floor for conf>=medium, low-degraded
   // Quiet is a claim, so it has a limit (state.quietMax, from pipeline/config.py by
   // way of the manifest). At or above it a cell never gets the carpet, in any
   // view, and never fades below DEGRADED_OP.
@@ -81,7 +78,7 @@
   const FILL_OP_MAX = 0.72;      // cap so the basemap/geography ghosts through at peak
   const RAW_GAMMA = 0.6;         // <1: nonlinear boost so mid-range degraded % carries more energy
   const EXTREME_RATIO = 0.85;    // degraded hexes at/above this get a subtle glow (raw view)
-  // The "Quiet coverage" and "Low-sample cells" checkboxes dim these two layers
+  // The "Little or no degraded GPS" and "Too few aircraft" checkboxes dim these two layers
   // but never hide them: they are what separates "no data" from "nothing
   // happened", and uncertainty displays may not be hidden (DESIGN.md).
   const HATCH_OP = 0.55;         // low-sample hatch, checkbox on
@@ -93,14 +90,16 @@
   // and toward the ramp under blue-yellow CVD for plain blue. Violet carries both
   // red and blue, so it separates on all three axes (see docs/METHODOLOGY.md).
   // Outline only, NEVER filled. The three status types differ by DASH, not hue.
-  const AIRSPACE_COLOR = "#b39ddb";
   const AIRSPACE_DASH = {
     closed:          [3, 1.8],   // long dash — airspace formally closed
     reduced_coverage:[1, 2.5],   // fine dash — avoidance / sparse coverage
     known_test_area: [1, 1.5],   // dotted — recurring announced testing
   };
   const el = (id) => document.getElementById(id);
-  const fmtDate = (s) => s; // ISO already human-legible; kept for future locale work
+  const MON = ["January", "February", "March", "April", "May", "June", "July",
+    "August", "September", "October", "November", "December"];
+  // "2026-12-22" -> "22 Dec 2026"; anything else is returned as it came
+  const fmtDate = (s) => String(s).replace(/^(\d{4})-(\d\d)-(\d\d)$/, (m, y, mo, d) => `${+d} ${MON[mo - 1].slice(0, 3)} ${y}`);
 
   const state = {
     manifest: null,
@@ -116,12 +115,6 @@
     dayCache: new Map(),// day -> {byHex:Map, records:[]}
     dayData: null,      // current day's byHex map
     mode: "raw",
-    quiet: true,    // quiet-coverage carpet on by default
-    hatch: true,    // low-sample hatch ON by default — "too few aircraft to judge"
-                    // must not read as calm (the no-data vs no-interference rule);
-                    // the sensor-desert around sparse hotspots is itself information
-    cities: true,   // major-city dots + names on by default
-    regional: false,// admin-1 (regional) borders off by default
     airspaceOn: true,   // airspace-context overlay on by default
     airspaceGeo: null,  // FeatureCollection of zone outlines
     airspace: {},       // id -> zone metadata (label/type/since/note/sources)
@@ -139,6 +132,8 @@
     regionCentroids: {},  // rid -> [lon,lat] cache
     pinnedHex: null,      // hex id pinned in the readout (affected-aircraft view)
     hoverHex: null,       // hex id under the cursor, so a day or mode change can refresh the readout
+    panel: null,          // index in PANELS of the one open panel
+    booted: false,        // the first day is up: from here on the address follows the view
   };
 
   // Preview builds (localhost) show draft content; the public origin never does.
@@ -331,11 +326,13 @@
   // The map runs edge to edge under the header and the timeline, so its centre
   // is set from the band left uncovered between them.
   const PHONE = () => window.innerWidth <= 760;
+  const HOME = { center: [24, 55], zoom: () => (PHONE() ? 3.3 : 4.2) };
   function mapPadding() {
     return { top: document.querySelector(".topbar").offsetHeight, bottom: el("scrubber").offsetHeight, left: 0, right: 0 };
   }
   function syncBars() {
     el("app").style.setProperty("--tl-h", el("scrubber").offsetHeight + "px");
+    el("app").style.setProperty("--bar-h", document.querySelector(".topbar").offsetHeight + "px");
   }
 
   async function initMap() {
@@ -384,8 +381,8 @@
       map = new maplibregl.Map({
         container: "map",
         style,
-        center: [24, 55],
-        zoom: PHONE() ? 3.3 : 4.2,
+        center: HOME.center,
+        zoom: HOME.zoom(),
         minZoom: 1.5,
         maxZoom: 8,
         attributionControl: false,
@@ -414,7 +411,7 @@
     map.addControl(new maplibregl.AttributionControl({
       compact: true,
       customAttribution:
-        "NIC data © adsb.lol (ODbL) · basemap © OpenStreetMap contributors",
+        "Flight data © adsb.lol (ODbL). Basemap © OpenStreetMap contributors",
     }), "bottom-right");
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
     // MapLibre renders compact attribution EXPANDED by default; collapse it to
@@ -435,20 +432,14 @@
       try { onMapReady(); } catch (e) { fail(e, "Couldn't draw the map. Refresh to try again."); }
     };
     map.on("load", ready);
-    // Watchdog: reassure at 8s; fall back to a keyless minimal basemap at 11s so
+    // Watchdog: fall back to a keyless minimal basemap at 11s so
     // the app never hangs on a slow/unreachable tile CDN.
-    setTimeout(() => {
-      const l = el("loader");
-      if (l && !l.classList.contains("hide") && !l.classList.contains("failed")) {
-        l.querySelector(".msg").textContent = "acquiring signal: loading the archive…";
-      }
-    }, 8000);
     setTimeout(() => {
       if (mapReady) return;
       try {
         map.once("style.load", ready);   // the new style's own event, listened for first
         map.setStyle(fallbackStyle(), { diff: false });
-        toast("basemap slow: using a minimal map");
+        toast("The background map is slow to load, so a plain one is shown.");
       } catch (e) { ready(); }
     }, 11000);
   }
@@ -496,7 +487,7 @@
 
     // Quiet-coverage carpet (bottom): a faint "watched airspace" floor under every
     // measured hex that is quiet (state.quietMax). Default on. Reads as coverage at continental zoom; never
-    // competes with a bloom (QUIET_OP is a whisper vs the signal ramp above it).
+    // competes with a bloom (its opacity is a whisper vs the signal ramp above it).
     map.addLayer({
       id: "hex-quiet", type: "fill", source: "hexes",
       paint: {
@@ -533,13 +524,19 @@
       },
     }, before);
     // Low-sample hatch — distinct "too few aircraft to judge" state. Default ON
-    // (the sensor-desert must not read as calm; "Low-sample cells" only dims it).
+    // (the sensor-desert must not read as calm; its checkbox only dims it).
     map.addLayer({
       id: "hex-insuf", type: "fill", source: "hexes",
       paint: {
         "fill-pattern": "hatch",
         "fill-opacity": ["case", ["==", ["feature-state", "k"], "insuf"], HATCH_OP, 0],
       },
+    }, before);
+
+    // The selected area's outline, so the panel and the map point at the same place.
+    map.addLayer({
+      id: "hex-selected", type: "line", source: "hexes", filter: ["==", ["get", "h"], ""],
+      paint: { "line-color": pal().selected, "line-width": 2.5 },
     }, before);
 
     raiseBorders();
@@ -613,23 +610,24 @@
   // Cards LEAD with the regulatory fact (airspace status), not the reasons — this
   // layer describes the instrument's blindness, never "conflict zones".
   const ZONE_LEAD = {
-    closed: (z) => `Closed to civil aviation since ${z.since}.`,
+    closed: (z) => `Closed to civil aviation since ${fmtDate(z.since)}.`,
     reduced_coverage: (z) => `Reduced coverage: widely avoided, sparsely received`
-      + (z.since && z.since !== "recurring" ? ` since ${z.since}` : "") + ".",
-    known_test_area: (z) => `Known GPS-testing range: recurring, announced tests.`,
+      + (z.since && z.since !== "recurring" ? ` since ${fmtDate(z.since)}` : "") + ".",
+    known_test_area: (z) => `Known GPS testing range: recurring, announced tests.`,
   };
   function showZoneCard(id, point) {
     const z = state.airspace[id];
     if (!z) return;
+    closeRegion();
     const card = el("zoneCard");
     const lead = (ZONE_LEAD[z.type] || (() => ""))(z);
     const srcs = (z.sources || []).map((s) =>
       `<a href="${s.url}" target="_blank" rel="noopener">${escapeHtml(s.title)}</a>`).join("");
     const reg = (z.region_id && state.regions[z.region_id])
-      ? `<button class="zc-region" data-rid="${z.region_id}">See the ${escapeHtml(state.regions[z.region_id].display_name || z.region_id)} region →</button>`
+      ? `<button class="zc-region" data-rid="${z.region_id}">Open ${escapeHtml(state.regions[z.region_id].display_name || z.region_id)}</button>`
       : "";
     card.innerHTML =
-      `<button class="zc-close" aria-label="close">×</button>
+      `<button class="close zc-close" aria-label="Close">×</button>
        <div class="zc-title">${escapeHtml(z.label)}</div>
        <div class="zc-lead">${escapeHtml(lead)}</div>
        <div class="zc-note">${escapeHtml(z.note || "")}</div>
@@ -638,10 +636,9 @@
     card.querySelector(".zc-close").addEventListener("click", hideZoneCard);
     const rb = card.querySelector(".zc-region");
     if (rb) rb.addEventListener("click", () => { hideZoneCard(); openRegion(rb.dataset.rid); });
-    // keep it clear of the timeline and of an open region drawer
-    const dr = el("drawer").classList.contains("open") ? el("drawer").offsetWidth : 0;
+    // keep it clear of the timeline
     const top = window.innerHeight - el("scrubber").offsetHeight - card.offsetHeight - 10;
-    card.style.left = Math.max(8, Math.min(window.innerWidth - dr - card.offsetWidth - 10, point.x + 14)) + "px";
+    card.style.left = Math.max(8, Math.min(window.innerWidth - card.offsetWidth - 10, point.x + 14)) + "px";
     card.style.top = Math.max(60, Math.min(top, point.y + 14)) + "px";
     card.classList.add("show");
   }
@@ -680,7 +677,6 @@
     state.dayData = null;
     updateEventPins(null);
     resetReadout();
-    el("scrubMeta").textContent = "";
     el("scrubber").classList.add("noday");
     dayLine(null, why);
   }
@@ -688,8 +684,7 @@
   function dayLine(count, why) {
     document.querySelector(".trend-head").classList.toggle("none", count == null);
     el("trendNow").textContent = count == null ? "" : count.toLocaleString();
-    el("trendLabel").textContent = why || "degraded hotspot cells this day";
-    el("trendLabel").disabled = count == null;
+    el("trendLabel").textContent = why || `area${count === 1 ? "" : "s"} where at least half of the aircraft reported degraded GPS`;
   }
   // Said once the day has settled, not for every day a drag or playback passes.
   let sayTimer = 0;
@@ -698,7 +693,7 @@
     if (state.playing) return;
     sayTimer = setTimeout(() => {
       const n = el("trendNow").textContent, what = el("trendLabel").textContent;
-      el("daySaid").textContent = (n ? `${day}: ${n} ${what}` : what) + (el("dayNote").hidden ? "" : ". " + el("dayNote").textContent);
+      el("daySaid").textContent = (n ? `${fmtDate(day)}: ${n} ${what}` : what) + (el("dayNote").hidden ? "" : ". " + el("dayNote").textContent);
     }, 500);
   }
 
@@ -708,14 +703,11 @@
     if (!entry) return;
     ensureGeometry(entry.records);
     const nextActive = new Set();
-    let nHigh = 0, nInsuf = 0;
     for (const r of entry.records) {
       const st = styleFor(r);
       map.setFeatureState({ source: "hexes", id: r.hex },
         { c: st.c, k: st.k, op: st.op, ex: st.ex || 0, q: st.q || 0 });
       nextActive.add(r.hex);
-      if (r.confidence === "high") nHigh++;
-      if (st.k === "insuf") nInsuf++;
     }
     // clear hexes that were shown yesterday but not today
     for (const h of state.prevActive) {
@@ -724,8 +716,6 @@
     state.prevActive = nextActive;
     state.dayData = entry.byHex;
     refreshReadout();
-    el("scrubMeta").textContent =
-      `${entry.records.length.toLocaleString()} cells · ${nHigh.toLocaleString()} high-confidence`;
   }
 
   async function goTo(idx) {
@@ -737,21 +727,23 @@
     const token = ++state.navToken;
     state.comparing = null;
     clearPin();   // a pinned cell's affected-aircraft list is day-specific
+    saveView();
     resetReadout();   // never show the previous day's value under the new date
     const day = state.manifest.days[idx];
     el("mapDate").textContent = fmtDate(day);
+    el("mapDate").dataset.day = day;
     el("slider").value = idx;
-    el("slider").setAttribute("aria-valuetext", day);
+    el("slider").setAttribute("aria-valuetext", fmtDate(day));
     state.failed = false;
     const t = (state.trend || []).find((d) => d.date === day);
-    const count = () => dayLine(t ? t.strong : null, t ? null : `no count for ${day}`);
+    const count = () => dayLine(t ? t.strong : null, t ? null : `No count for ${fmtDate(day)}`);
     count();
     dayNote();
     drawTrend();   // move the trend-strip cursor to the current day
     // the last day's map may stand under the new date for a moment, not longer
     const slow = setTimeout(() => {
       if (token !== state.navToken) return;
-      clearDay(`loading ${day}`);
+      clearDay(`Loading ${fmtDate(day)}`);
     }, 400);
     try {
       await loadDay(day);
@@ -772,7 +764,7 @@
       // persistent — which day failed — instead of a fleeting toast.
       console.error(`day ${day} failed to load:`, e);
       state.failed = true;
-      clearDay(`no data loaded for ${day}`);
+      clearDay(`No data loaded for ${fmtDate(day)}`);
       drawTrend();
       say(day);
       return;
@@ -783,7 +775,7 @@
   // ---------- hover readout + pinned affected-aircraft ----------
   function wireHexInteraction() {
     map.on("mousemove", "hex-fill", (e) => {
-      if (state.pinnedHex) return;   // a pinned readout is not disturbed by hover
+      if (state.pinnedHex || panelOpen()) return;   // hover never adds a second panel
       const f = e.features && e.features[0];
       const rec = f && state.dayData && state.dayData.get(f.id);
       // The source keeps every cell ever loaded, so a cell with no record today
@@ -809,57 +801,76 @@
         const zf = live.length ? map.queryRenderedFeatures(box, { layers: live }) : [];
         if (zf.length) { clearPin(); showZoneCard(zf[0].properties.id, e.point); return; }
       }
-      // Tapping a cell shows its readout — essential on touch, where there is no
-      // hover. A degraded hex carries its top affected-aircraft list, so it pins;
-      // any other valued cell just shows its value + aircraft count.
+      // Selecting an area keeps its reading on screen, on touch and desktop alike.
       const hf = map.getLayer("hex-fill")
         ? map.queryRenderedFeatures(e.point, { layers: ["hex-fill"] }) : [];
-      if (hf.length) {
-        const rec = state.dayData && state.dayData.get(hf[0].id);
-        if (rec) {
-          if (Array.isArray(rec.flights)) pinFlights(rec);
-          else showReadout(rec);
-          return;
-        }
-      }
+      const rec = hf.length && state.dayData && state.dayData.get(hf[0].id);
+      if (rec) { pinArea(rec); return; }
       // otherwise region hit-test on click (point in region polygon)
       const rid = regionAt(e.lngLat.lng, e.lngLat.lat);
       if (rid) { clearPin(); openRegion(rid); return; }
       clearPin();   // clicking empty airspace/water unpins
     });
-    el("roClose").addEventListener("click", clearPin);
+    // From the keyboard: arrows move the map, Enter selects the area at its center.
+    const canvas = map.getCanvas();
+    canvas.setAttribute("aria-label", "Map. Arrow keys move it. Enter selects the area at the center.");
+    canvas.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      const c = map.getCenter();
+      const rec = state.dayData && state.dayData.get(h3.latLngToCell(c.lat, c.lng, AREA_RES));
+      if (!rec) { toast("No aircraft were seen in the area at the center of the map."); return; }
+      pinArea(rec);
+      (el("roMore").hidden ? el("roClose") : el("roMore")).focus();
+    });
+    el("roClose").addEventListener("click", () => { clearPin(); canvas.focus({ preventScroll: true }); });
+    el("roMore").addEventListener("click", () => showFlights(el("roFlights").hidden));
   }
+  const AREA_RES = 4;   // the archive's H3 resolution (pipeline/config.py)
 
-  function pinFlights(rec) {
+  function pinArea(rec) {
+    closeRegion();
+    hideZoneCard();
+    closePanel();
+    dropHint();
     state.pinnedHex = rec.hex;
-    showReadout(rec, true);
+    map.setFilter("hex-selected", ["==", ["get", "h"], rec.hex]);
+    showReadout(rec);
+    el("roSaid").textContent = `${el("roMain").textContent}. ${el("roSub").innerText.replace(/\n/g, ". ")}`;
+    saveView();
   }
   function clearPin() {
     if (!state.pinnedHex) return;
     state.pinnedHex = null;
+    map.setFilter("hex-selected", ["==", ["get", "h"], ""]);
     resetReadout();
+    saveView();
   }
-  // Unconditional reset to the empty state (day change, empty ground, unpin).
+  // Back to no reading (day change, empty ground, unpin).
   function resetReadout() {
     if (state.pinnedHex) return;
-    el("roClose").hidden = true;
-    el("roFlights").hidden = true;
-    el("roFlights").innerHTML = "";
-    el("readout").classList.add("empty");
-    el("readout").classList.remove("pinned");
-    el("roVal").textContent = "–";
-    el("roAircraft").textContent = "tap a cell";
-    el("roConf").textContent = "";
-    el("roConf").className = "conf";
-    el("readout").classList.remove("low-sample");
+    el("readout").hidden = true;
+    showHint();
   }
   // After a day or mode change: redraw the pinned or hovered cell from the
   // current day's data, or clear the readout if that cell has no record now.
   function refreshReadout() {
     const id = state.pinnedHex || state.hoverHex;
     const rec = id && state.dayData && state.dayData.get(id);
-    if (rec) showReadout(rec, !!state.pinnedHex);
-    else { state.pinnedHex = null; resetReadout(); }
+    if (rec) showReadout(rec);
+    else { clearPin(); resetReadout(); }
+  }
+
+  // One line that says an area can be selected; gone for good after the first time.
+  const HINT_KEY = "dr_hint_used";
+  function showHint() {
+    let used = state.hintUsed;
+    try { used = used || !!localStorage.getItem(HINT_KEY); } catch (e) {}
+    el("hint").hidden = !!used || !state.booted;
+  }
+  function dropHint() {
+    state.hintUsed = true;
+    el("hint").hidden = true;
+    try { localStorage.setItem(HINT_KEY, "1"); } catch (e) {}
   }
 
   // unix-seconds -> UTC HH:MM (aggregates and dates are UTC everywhere)
@@ -869,55 +880,46 @@
     return `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
   }
 
-  function showReadout(rec, pinned) {
-    const ro = el("readout");
-    ro.classList.remove("empty");
-    ro.classList.remove("collapsed");   // pop open if it was folded (mobile default)
-    const z = rec.z ?? null;
+  function showReadout(rec) {
+    const z = rec.z ?? null, pinned = !!state.pinnedHex;
     const br = Number(rec.bad_ratio) || 0, na = Number(rec.n_aircraft) || 0;
+    const share = `${(br * 100).toFixed(0)}% of ${na.toLocaleString()} aircraft reported degraded GPS`;
+    const sure = rec.confidence === "high" ? "High confidence: 10 or more aircraft" : "Medium confidence: 5 to 9 aircraft";
+    let main = share, subs = [sure];
     // Below the aircraft floor (the same test the map's hatch uses) there is no
-    // value to show: muted, the legend's low-sample label, and the count only.
-    const low = na < state.floor;
-    ro.classList.toggle("low-sample", low);
-    if (low) {
-      el("roVal").textContent = "too few aircraft";
-      el("roAircraft").textContent = `${na} aircraft`;
+    // value to show: the key's words and the count only.
+    if (na < state.floor) {
+      main = "Too few aircraft: not measured";
+      subs = [`${na} aircraft seen, and at least ${state.floor} are needed`];
     } else if (state.mode === "anomaly") {
       const entry = state.dayCache.get(state.manifest.days[state.idx]);
-      ro.classList.toggle("low-sample", z == null);   // words, not a figure
-      el("roVal").textContent = z != null ? (z >= 0 ? "+" : "") + z.toFixed(1) + "σ"
-        : entry && entry.scored ? "too few days to tell" : "no comparison";
-    } else {
-      el("roVal").textContent = (br * 100).toFixed(0) + "%";
+      const n = z == null ? "" : Math.abs(z).toFixed(1);
+      main = z == null ? (entry && entry.scored ? "Too few earlier days to compare" : "Comparison not loaded")
+        : n === "0.0" ? "At its normal level"
+        : `${n} standard deviation${n === "1.0" ? "" : "s"} ${z > 0 ? "above" : "below"} normal`;
+      subs = [share, sure];
     }
-    if (!low) el("roAircraft").textContent = `${na} aircraft · ${(br * 100).toFixed(0)}% degraded`;
-    const c = el("roConf");
-    c.textContent = rec.confidence;
-    c.className = "conf " + rec.confidence;
+    el("roMain").textContent = main;
+    el("roSub").innerHTML = subs.map(escapeHtml).join("<br>");
+    el("readout").classList.toggle("pinned", pinned);
+    el("roClose").hidden = !pinned;
+    el("hint").hidden = true;
 
-    // pinned view: the aircraft that drove this cell's degraded reading, from the
-    // daily artifact (public ADS-B callsigns). Graceful empty state otherwise.
-    const fl = el("roFlights"), close = el("roClose");
-    ro.classList.toggle("pinned", !!pinned);
-    if (pinned) {
-      close.hidden = false;
-      const flights = rec.flights || [];
-      if (flights.length) {
-        const rows = flights.map((f) =>
-          `<div class="fl"><span class="fl-cs">${escapeHtml(f.cs || f.ic || "–")}</span>` +
-          `<span class="fl-win">${utcHM(f.t0)}–${utcHM(f.t1)}Z</span>` +
-          `<span class="fl-nd">${f.nd}</span></div>`).join("");
-        fl.innerHTML =
-          `<div class="fl-head">affected aircraft · top ${flights.length}` +
-          `<span class="fl-key">callsign · window · degraded reports</span></div>` + rows;
-      } else {
-        fl.innerHTML = `<div class="fl-empty">no affected-aircraft detail for this cell</div>`;
-      }
-      fl.hidden = false;
-    } else {
-      close.hidden = true;
-      fl.hidden = true;
-    }
+    // the aircraft behind the reading, from the daily file (public ADS-B callsigns)
+    const flights = pinned && Array.isArray(rec.flights) ? rec.flights : [];
+    el("roMore").hidden = !flights.length;
+    el("roFlights").innerHTML = !flights.length ? "" :
+      `<table><caption>${rec.bad_aircraft > flights.length ? `The ${flights.length} with the most degraded reports, of ${rec.bad_aircraft}. ` : ""}Times are UTC.</caption>
+       <thead><tr><th scope="col">Callsign</th><th scope="col">First</th><th scope="col">Last</th><th scope="col">Degraded reports</th></tr></thead><tbody>` +
+      flights.map((f) => `<tr><td class="cs">${escapeHtml(f.cs || f.ic || "–")}</td><td>${utcHM(f.t0)}</td><td>${utcHM(f.t1)}</td><td>${f.nd}</td></tr>`).join("") +
+      `</tbody></table>`;
+    showFlights(false);
+    el("readout").hidden = false;
+  }
+  function showFlights(on) {
+    el("roFlights").hidden = !on;
+    el("roMore").setAttribute("aria-expanded", String(on));
+    el("roMore").textContent = on ? "Hide affected aircraft" : "Show affected aircraft";
   }
 
   // ---------- regions ----------
@@ -962,11 +964,12 @@
   async function openRegion(rid) {
     const prof = state.regions[rid];
     if (!prof) return;
-    hideZoneCard();   // the drawer opens where the card may stand
+    hideZoneCard();
+    clearPin();
+    closePanel();
     state.activeRegion = rid;
-    document.querySelectorAll(".chip").forEach((c) =>
-      c.classList.toggle("active", c.dataset.rid === rid));
-    el("drRid").textContent = rid;
+    saveView();
+    markRegion(rid);
     el("drName").textContent = prof.display_name || rid;
     const body = el("drBody");
     // Draft badge gates like events do: approved content (draft:false) never
@@ -975,33 +978,45 @@
     // approved region as DRAFT on the live site.)
     const regionDraft = state.regionsDraft || !!prof.draft;
     body.innerHTML = (regionDraft && PREVIEW)
-      ? `<span class="draft-tag">DRAFT: pending author review</span>`
+      ? `<p class="draft-tag">Draft, not yet reviewed by the author</p>`
       : "";
 
     // trend sparkline
     let series = [];
     try { series = (await getJSON(`data/regions/${rid}.json`)).series || []; } catch (e) {}
+    if (state.activeRegion !== rid) return;   // another region was opened meanwhile
     body.insertAdjacentHTML("beforeend",
-      `<div class="section-label">${series.length ? series.length + "-day " : ""}trend · mean degraded ratio</div>
-       <svg class="spark" id="sparkSvg"></svg>
-       <div class="spark-axis"><span>${series[0]?.date || ""}</span><span>${series.at(-1)?.date || ""}</span></div>`);
+      `<h3>Average share of aircraft reporting degraded GPS</h3>
+       <svg class="spark" id="sparkSvg" role="img" aria-label="Daily average across the region's measured areas"></svg>
+       <div class="spark-axis"><span>${fmtDate(series[0]?.date || "")}</span><span>${fmtDate(series.at(-1)?.date || "")}</span></div>`);
     drawSpark(series);
 
     const ctx = prof.context || {};
     const sec = (label, txt) => txt
-      ? `<div class="section-label">${label}</div><p>${escapeHtml(txt)}</p>` : "";
+      ? `<h3>${label}</h3><p>${escapeHtml(txt)}</p>` : "";
     // The disclaimer sits directly above the interpretive prose it governs (the
     // causes / actors / interpretation below) — NOT above the region's own
     // measured trend sparkline, which is measurement. Point-of-use honesty.
     if (ctx.typical_causes || ctx.known_actors || ctx.interpretation_notes) {
       body.insertAdjacentHTML("beforeend",
-        `<div class="drawer-interp"><p class="drawer-disclaimer">Analyst interpretation from public reporting, not measurement.</p></div>`);
+        `<p class="drawer-disclaimer">Analyst interpretation from public reporting, not measurement.</p>`);
     }
     body.insertAdjacentHTML("beforeend",
       sec("Typical causes", ctx.typical_causes) +
       sec("Known actors (reported)", ctx.known_actors) +
       sec("Interpretation", ctx.interpretation_notes));
 
+    // events for this region
+    const evs = state.events.filter((e) => e.region_id === rid)
+      .sort((a, b) => (a.date < b.date ? 1 : -1));
+    if (evs.length) {
+      const lis = evs.map((e) => `<li>
+        <span class="e-title">${escapeHtml(e.title)}</span>
+        <span class="e-date">${fmtDate(e.date)}</span>
+        <span class="e-one">${escapeHtml(e.one_line || "")}</span></li>`).join("");
+      body.insertAdjacentHTML("beforeend",
+        `<h3>Events</h3><ul class="events-list">${lis}</ul>`);
+    }
     // sources
     if (ctx.sources && ctx.sources.length) {
       const items = ctx.sources.map((s) => {
@@ -1010,31 +1025,26 @@
         return `<li><a href="${encodeURI(s.url || "#")}" target="_blank" rel="noopener">${escapeHtml(s.title || s.url)}</a>${s.note ? ": " + escapeHtml(s.note) : ""}</li>`;
       }).join("");
       body.insertAdjacentHTML("beforeend",
-        `<div class="section-label">Sources</div><ul class="src-list">${items}</ul>`);
+        `<details class="more"><summary>Sources</summary><ul class="src-list">${items}</ul></details>`);
     }
 
-    // events for this region
-    const evs = state.events.filter((e) => e.region_id === rid)
-      .sort((a, b) => (a.date < b.date ? 1 : -1));
-    if (evs.length) {
-      const lis = evs.map((e) => `<li>
-        <span class="e-date">${e.date}</span><span class="e-type">${e.type || ""}</span>
-        <span class="e-title">${escapeHtml(e.title)}</span>
-        <span class="e-one">${escapeHtml(e.one_line || "")}</span></li>`).join("");
-      body.insertAdjacentHTML("beforeend",
-        `<div class="section-label">Events</div><ul class="events-list">${lis}</ul>`);
-    }
     el("drawer").classList.add("open");
     el("drawer").setAttribute("aria-hidden", "false");
     el("map").classList.add("drawer-open");
   }
+  function markRegion(rid) {
+    document.querySelectorAll(".region-row").forEach((c) =>
+      c.setAttribute("aria-pressed", String(c.dataset.rid === rid)));
+  }
 
   function closeRegion() {
+    if (!state.activeRegion) return;
     el("drawer").classList.remove("open");
     el("drawer").setAttribute("aria-hidden", "true");
     el("map").classList.remove("drawer-open");
     state.activeRegion = null;
-    document.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
+    markRegion(null);
+    saveView();
   }
 
   function drawSpark(series) {
@@ -1045,13 +1055,12 @@
     // theme tokens, so the chart follows light and dark like the rest of the page
     const cs = getComputedStyle(document.documentElement);
     const tok = (n, d) => (cs.getPropertyValue(n) || d).trim();
-    const accent = tok("--phosphor", "#35e0d0"), faint = tok("--ink-faint", "#727f92"),
-          mono = tok("--mono", "monospace");
+    const accent = tok("--phosphor", "#35e0d0"), faint = tok("--ink-faint", "#727f92");
     const pts = series.filter((d) => d.mean_bad_ratio != null);
     if (pts.length < 2) {
       svg.append("text").attr("x", w / 2).attr("y", h / 2)
         .attr("fill", faint).attr("font-size", 11).attr("text-anchor", "middle")
-        .attr("font-family", mono).text("insufficient history");
+        .text("Not enough history");
       return;
     }
     // y runs from 0 to the highest plotted value (the line is the daily mean;
@@ -1063,16 +1072,16 @@
     for (const v of [0, maxY]) {
       svg.append("text").attr("x", gl - 5).attr("y", y(v)).attr("dy", "0.32em")
         .attr("text-anchor", "end").attr("fill", faint).attr("font-size", 11)
-        .attr("font-family", mono).text(v === 0 ? "0" : Math.round(v * 100) + "%");
+        .text(v === 0 ? "0" : Math.round(v * 100) + "%");
     }
-    const area = d3.area().x((d, i) => x(i)).y0(h - pad).y1((d) => y(d.mean_bad_ratio)).curve(d3.curveMonotoneX);
-    const line = d3.line().x((d, i) => x(i)).y((d) => y(d.mean_bad_ratio)).curve(d3.curveMonotoneX);
+    const area = d3.area().x((d, i) => x(i)).y0(h - pad).y1((d) => y(d.mean_bad_ratio));
+    const line = d3.line().x((d, i) => x(i)).y((d) => y(d.mean_bad_ratio));
     svg.append("path").datum(pts).attr("d", area).attr("fill", accent).attr("fill-opacity", 0.12);
     svg.append("path").datum(pts).attr("d", line).attr("fill", "none")
       .attr("stroke", accent).attr("stroke-width", 1.5);
     const last = pts.at(-1);
-    svg.append("circle").attr("cx", x(pts.length - 1)).attr("cy", y(last.mean_bad_ratio))
-      .attr("r", 2.5).attr("fill", accent);
+    svg.append("rect").attr("x", x(pts.length - 1) - 2.5).attr("y", y(last.mean_bad_ratio) - 2.5)
+      .attr("width", 5).attr("height", 5).attr("fill", accent);
   }
 
   // ---------- global trend strip (the always-visible acceleration band) ----------
@@ -1099,9 +1108,9 @@
     const y = d3.scaleLinear().domain([0, maxY]).range([h - gb, gt]);
     const cs = getComputedStyle(document.documentElement);
     const tok = (n) => cs.getPropertyValue(n).trim();
-    const accent = tok("--phosphor"), faint = tok("--ink-faint"), mono = tok("--mono");
+    const accent = tok("--phosphor"), faint = tok("--ink-faint");
     const label = (tx, ty, t, anchor) => svg.append("text").attr("x", tx).attr("y", ty)
-      .attr("fill", faint).attr("font-size", 11).attr("font-family", mono)
+      .attr("fill", faint).attr("font-size", 11)
       .attr("text-anchor", anchor || "start").text(t);
     svg.append("line").attr("x1", 0).attr("x2", w).attr("y1", y(0)).attr("y2", y(0))
       .attr("stroke", faint).attr("stroke-opacity", 0.5);
@@ -1121,19 +1130,11 @@
     svg.append("path").datum(series.slice(0, i + 1)).attr("d", area).attr("fill", accent).attr("fill-opacity", 0.22);
     svg.append("path").datum(series).attr("d", line).attr("fill", "none")
       .attr("stroke", accent).attr("stroke-width", 1.1);
-    // the archive's highest day, named where it stands: the scale of the curve
-    const pk = series.findIndex((d) => d.strong === maxY), pl = el("trendPeak");
-    pl.textContent = `peak ${maxY.toLocaleString()}`;
-    const mx = x(i), px = x(pk);
-    pl.style.left = px + 5 + "px";
-    if ((mx > px + 2 && mx < px + pl.offsetWidth + 8) || px + pl.offsetWidth + 5 > w)   // the day's own line stands there
-      pl.style.left = px - pl.offsetWidth - 5 + "px";
-    pl.style.top = (y(maxY) - 7) + "px";
-    svg.append("circle").attr("class", "peak-dot").attr("cx", px).attr("cy", y(maxY)).attr("r", 2.5).attr("fill", faint);
+    const mx = x(i);
     svg.append("line").attr("x1", mx).attr("x2", mx).attr("y1", gt - 8).attr("y2", y(0))
       .attr("stroke", tok("--ink")).attr("stroke-width", 1.5);
-    if (!state.failed) svg.append("circle").attr("class", "day-dot").attr("cx", mx).attr("cy", y(series[i].strong))
-      .attr("r", 4).attr("fill", tok("--ink"));
+    if (!state.failed) svg.append("rect").attr("class", "day-dot").attr("x", mx - 4).attr("y", y(series[i].strong) - 4)
+      .attr("width", 8).attr("height", 8).attr("fill", tok("--ink"));
   }
 
   function wireTrend() {
@@ -1170,7 +1171,7 @@
       pin.addEventListener("mouseleave", hideEventCard);
       pin.addEventListener("focus", (ev) => showEventCard(e, ev.target));
       pin.addEventListener("blur", hideEventCard);
-      pin.setAttribute("aria-label", `${e.date}: ${e.title}`);
+      pin.setAttribute("aria-label", `${fmtDate(e.date)}: ${e.title}`);
       pin.addEventListener("click", () => { if (e.region_id) openRegion(e.region_id); });
       const name = (state.regions[e.region_id] || {}).display_name;
       if (name) {
@@ -1204,15 +1205,12 @@
 
   function showEventCard(e, target) {
     const card = el("eventCard");
-    const disputed = e.disputed ? `<span class="e-tag">disputed</span>` : "";
-    const draftTag = (state.eventsDraft || e.draft) ? `<span class="e-tag draft">draft</span>` : "";
-    const approx = e.date_precision === "approximate"
-      ? `<span class="e-tag approx">date approximate</span>` : "";
-    const note = e.editorial_note
-      ? `<div class="e-note">${escapeHtml(e.editorial_note)}</div>` : "";
-    card.innerHTML = `<div class="e-date">${e.date} · ${e.type || ""}${disputed}${draftTag}${approx}</div>
-      <div class="e-title">${escapeHtml(e.title)}</div>
-      <div class="e-one">${escapeHtml(e.one_line || "")}</div>${note}`;
+    const notes = [e.disputed && "Disputed", (state.eventsDraft || e.draft) && "Draft",
+      e.date_precision === "approximate" && "The date is approximate"].filter(Boolean);
+    card.innerHTML = `<div class="e-title">${escapeHtml(e.title)}</div>
+      <div class="e-date">${fmtDate(e.date)}</div>
+      <div class="e-one">${escapeHtml(e.one_line || "")}</div>` +
+      notes.concat(e.editorial_note || []).map((n) => `<div class="e-note">${escapeHtml(n)}${/[.!?]$/.test(n) ? "" : "."}</div>`).join("");
     const tr = target.getBoundingClientRect();
     card.style.left = Math.max(8, Math.min(window.innerWidth - 300, tr.left)) + "px";
     if (target.closest(".track-wrap")) {           // timeline tick: anchored above the strip
@@ -1275,6 +1273,7 @@
   function togglePlay() {
     state.playing = !state.playing;
     el("playBtn").textContent = state.playing ? "❚❚" : "▶";
+    el("playBtn").setAttribute("aria-label", state.playing ? "Pause" : "Play the days");
     if (state.playing) playLoop();   // self-terminates when state.playing flips off
   }
 
@@ -1300,9 +1299,6 @@
   // clickable (goTo). Gaps and dates outside the archive are shown but inert, so a
   // reader can see exactly which days exist. UTC throughout (the archive is UTC).
   let calMonth = null;   // Date at UTC midnight of the 1st of the displayed month
-  const MON = ["January", "February", "March", "April", "May", "June", "July",
-    "August", "September", "October", "November", "December"];
-
   function dayLookup() {
     if (!state._dayIdx) state._dayIdx = new Map(state.manifest.days.map((d, i) => [d, i]));
     return state._dayIdx;
@@ -1316,6 +1312,7 @@
     calMonth = new Date(state.manifest.days[state.idx] + "T00:00:00Z");
     calMonth.setUTCDate(1);
     renderCalendar();
+    closePanel();
     dp.hidden = false;
     const r = el("mapDate").getBoundingClientRect();
     dp.style.left = Math.max(8, r.left) + "px";
@@ -1343,19 +1340,18 @@
     for (let i = 0; i < firstDow; i++) html += `<div class="dp-day empty"></div>`;
     for (let d = 1; d <= dim; d++) {
       const s = iso(y, m, d), avail = idx.has(s);
-      html += `<div class="dp-day${avail ? " avail" : ""}${s === cur ? " cur" : ""}"`
-        + `${avail ? ` data-day="${s}"` : ""}>${d}</div>`;
+      html += avail
+        ? `<button class="dp-day avail" data-day="${s}" aria-label="${fmtDate(s)}"${s === cur ? ' aria-current="date"' : ""}>${d}</button>`
+        : `<div class="dp-day">${d}</div>`;
     }
     const grid = el("dpGrid"); grid.innerHTML = html;
     grid.querySelectorAll(".dp-day.avail").forEach((c) =>
       c.addEventListener("click", () => {
         if (state.playing) togglePlay();
-        goTo(idx.get(c.dataset.day)); closeCalendar();
+        goTo(idx.get(c.dataset.day)); closeCalendar(); el("mapDate").focus();
       }));
     el("dpPrev").disabled = ym(y, m) <= first.slice(0, 7);
     el("dpNext").disabled = ym(y, m) >= last.slice(0, 7);
-    el("dpFoot").innerHTML = `${days.length} days · <span class="nw">${escapeHtml(first)}</span>`
-      + ` to <span class="nw">${escapeHtml(last)}</span>`;
   }
 
   // ---------- mode / coverage ----------
@@ -1379,28 +1375,25 @@
       b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
     const L = ({
       raw:      { title: "Aircraft with degraded GPS", ramp: "raw",  lo: "0%",     hi: "100%",
-                  hint: "Each cell's colour is the share of its aircraft that reported degraded GPS this day: dark red is few, pale yellow is nearly all.",
-                  hintLight: "Each cell's colour is the share of its aircraft that reported degraded GPS this day: pale is few, deep red is nearly all." },
-      anomaly:  { title: "Anomaly vs normal (σ)",      ramp: "anom", lo: "normal", hi: state.anomalyClip + "σ+",
-                  cap: `Where degraded GPS is new or worsening against each cell's own normal: up to ${state.baseWindow} earlier days with enough aircraft, none more than ${state.baseMaxAge} days before.`,
-                  more: " Cells above their own normal but under 10% degraded are tinted too; they are not flagged." },
-      coverage: { title: "Aircraft per cell (log)",    ramp: "cov",  lo: "5",      hi: "1,500+",
-                  cap: "How heavily each area is watched, so you can tell blindness from calm." },
-    })[mode] || {};
-    el("legendTitle").textContent = L.title || "";
-    el("legendTitle").dataset.means = (themeName() === "light" && L.hintLight) || L.hint || (L.cap || "") + (L.more || "");
-    el("legendTitle").title = el("legendTitle").dataset.means;
+                  means: "The share of an area's aircraft that reported degraded GPS that day: "
+                    + (themeName() === "light" ? "pale is few, deep red is nearly all." : "dark red is few, pale yellow is nearly all.")
+                    + " An area is a hexagon of about 1,770 km²." },
+      anomaly:  { title: "Compared with normal", ramp: "anom", lo: "normal", hi: `${state.anomalyClip}+ standard deviations above`,
+                  means: `How far degraded GPS is above the area's own normal, which is up to ${state.baseWindow} earlier days with enough aircraft, none more than ${state.baseMaxAge} days before. Areas above their own normal but under 10% degraded are colored too; they are not flagged.` },
+      coverage: { title: "Aircraft seen", ramp: "cov",  lo: "5",      hi: "1,500+",
+                  means: "How many aircraft were seen in an area that day, on a log scale." },
+    })[mode];
+    el("legendTitle").textContent = el("keyTitle").textContent = L.title;
+    el("keyMeans").textContent = L.means;
     el("steadyRow").hidden = mode !== "anomaly";
     el("scrubber").dataset.mode = mode;
-    el("legendRamp").className = "ramp " + (L.ramp || "raw");
-    el("legLo").textContent = L.lo || "";
-    el("legHi").textContent = L.hi || "";
-    state.cap = L.cap || "";
+    el("legendRamp").className = el("keyRamp").className = "ramp " + L.ramp;
+    el("legLo").textContent = L.lo;
+    el("legHi").textContent = L.hi;
     dayNote();
-    meaning(null);
+    saveView();
     // the quiet carpet is not drawn in Coverage mode, so its key row goes too
-    const qRow = document.querySelector("#legend .swatch.quiet");
-    if (qRow) qRow.parentElement.hidden = mode === "coverage";
+    el("quietRow").hidden = el("quietNote").hidden = mode === "coverage";
     // The quiet carpet is context for the signal views; in Coverage mode the
     // density ramp already shows "how heavily watched", so hide it to avoid tinting.
     // (Its checkbox only dims it; see setQuiet.)
@@ -1409,7 +1402,6 @@
       map.setLayoutProperty("hex-quiet", "visibility", showCarpet ? "visible" : "none");
     renderDay();   // also refreshes the readout in the new mode
     syncBars();                              // the key's height changes with the mode
-    requestAnimationFrame(placeControls);
   }
   // In the anomaly view, a line for a day that cannot be compared, or only in
   // part: its scores did not load, or the archive does not yet hold a full window.
@@ -1418,35 +1410,23 @@
     const note = el("dayNote"), was = note.textContent;
     let say = "";
     if (state.mode === "anomaly" && entry) {
-      if (state.comparing) say = state.comparing.slow ? `loading comparison for ${day}` : "";
-      else if (!entry.scored) say = !entry.unscored ? "" : `no comparison loaded for ${day}`;
+      if (state.comparing) say = state.comparing.slow ? `Loading the comparison for ${fmtDate(day)}` : "";
+      else if (!entry.scored) say = !entry.unscored ? "" : `No comparison loaded for ${fmtDate(day)}`;
       else if (state.idx < state.baseWindow) {
         const cells = entry.records.filter((r) => r.n_aircraft >= state.floor), none = cells.filter((r) => r.z == null).length;
-        say = `The archive holds ${state.idx || "no"} earlier day${state.idx === 1 ? "" : "s"}; ${none === cells.length ? "no measured cell has" : Math.round(100 * none / cells.length) + "% of measured cells do not have"} enough to tell.`;
+        say = `The archive holds ${state.idx || "no"} earlier day${state.idx === 1 ? "" : "s"}; ${none === cells.length ? "no measured area has" : Math.round(100 * none / cells.length) + "% of measured areas do not have"} enough to compare.`;
       }
     }
     note.textContent = say;
     note.hidden = !say;
-    if (was !== say) { syncBars(); requestAnimationFrame(placeControls); }
-  }
-  // Tap a name in the key, or a figure beside the date, and its meaning takes the
-  // line under the key; tap it again and the line goes back.
-  function meaning(b) {
-    const cap = el("legendCap"), off = !b || b.getAttribute("aria-expanded") === "true";
-    document.querySelectorAll("#scrubber .means").forEach((m) => m.setAttribute("aria-expanded", String(m === b && !off)));
-    cap.textContent = off ? state.cap || "" : b.dataset.means;
-    cap.classList.toggle("asked", !off);
-    syncBars();
-    requestAnimationFrame(placeControls);
+    if (was !== say) syncBars();
   }
   function setQuiet(on) {
-    state.quiet = on;
     const op = pal().quietOp * (on ? 1 : QUIET_DIM);
     map.setPaintProperty("hex-quiet", "fill-opacity",
       ["case", ["==", ["feature-state", "q"], 1], op, 0]);
   }
   function setHatch(on) {
-    state.hatch = on;
     map.setPaintProperty("hex-insuf", "fill-opacity",
       ["case", ["==", ["feature-state", "k"], "insuf"], on ? HATCH_OP : HATCH_OP_DIM, 0]);
   }
@@ -1456,32 +1436,23 @@
     for (const id of ids)
       if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
   }
-  function setCities(on) { state.cities = on; setBasemapLayers(pal().cityLayers, on); }
-  function setRegional(on) { state.regional = on; setBasemapLayers([pal().adminLayer], on); }
+  function setCities(on) { setBasemapLayers(pal().cityLayers, on); }
+  function setRegional(on) { setBasemapLayers([pal().adminLayer], on); }
 
   // ---------- chrome ----------
-  function buildChips() {
-    const box = el("regionChips");
+  function buildRegionList() {
+    const box = el("regionsPanel");
     box.innerHTML = "";
-    const ids = state.regionsGeo.features.map((f) => f.properties.id);
-    for (const rid of ids) {
-      const prof = state.regions[rid] || {};
-      const chip = document.createElement("button");
-      chip.className = "chip"; chip.dataset.rid = rid;
-      chip.textContent = prof.display_name || rid;
-      chip.addEventListener("click", () => {
-        if (state.activeRegion === rid) { closeRegion(); return; }
-        flyToRegion(rid); openRegion(rid);
-      });
-      box.appendChild(chip);
+    for (const f of state.regionsGeo.features) {
+      const rid = f.properties.id, row = document.createElement("button");
+      row.className = "region-row"; row.dataset.rid = rid;
+      row.setAttribute("aria-pressed", "false");
+      row.textContent = (state.regions[rid] || {}).display_name || rid;
+      row.addEventListener("click", () => { flyToRegion(rid); openRegion(rid); el("drawer").focus(); });
+      box.appendChild(row);
     }
-    const fade = () => box.classList.toggle("more-below",
-      box.scrollTop + box.clientHeight < box.scrollHeight - 2);
-    box.addEventListener("scroll", fade);
-    window.addEventListener("resize", fade);
-    requestAnimationFrame(fade);
   }
-  function flyToRegion(rid) {
+  function flyToRegion(rid, duration = 700) {
     const f = state.regionsGeo.features.find((x) => x.properties.id === rid);
     if (!f) return;
     const rings = ringsOf(f.geometry);
@@ -1493,36 +1464,24 @@
     // keep the region clear of the drawer that opens on the right
     const dw = window.innerWidth > 760 ? (el("drawer").offsetWidth || 360) : 0;
     map.fitBounds([[minX, minY], [maxX, maxY]],
-      { padding: { top: 60, bottom: 60, left: 60, right: 60 + dw }, maxZoom: 6, duration: 700 });
-  }
-
-  // On short maps (timeline open at 1024x768) the right column cannot stop
-  // above the zoom + attribution controls without losing the region list, so
-  // move the controls left of the column instead. Re-checked on resize and fold.
-  function placeControls() {
-    const rs = document.querySelector(".right-stack"),
-          cc = document.querySelector(".maplibregl-ctrl-bottom-right");
-    if (!rs || !cc) return;
-    el("map").classList.remove("ctrl-beside");
-    // the column's children can overflow its max-height, so measure them
-    const bottom = Math.max(...[...rs.children].map((c) => c.getBoundingClientRect().bottom));
-    const b = cc.getBoundingClientRect();
-    if (bottom > b.top + 8) el("map").classList.add("ctrl-beside");
+      { padding: { top: 60, bottom: 60, left: 60, right: 60 + dw }, maxZoom: 6, duration });
   }
 
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, (m) =>
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
   }
+  let toastTimer = 0;
   function toast(msg) {
     const t = el("toast"); t.textContent = msg; t.classList.add("show");
-    setTimeout(() => t.classList.remove("show"), 2200);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 6000);
   }
   function fail(e, msg) {
     console.error(e);
     const l = el("loader"), m = l && l.querySelector(".msg");
     if (l) l.classList.add("failed");   // stop the spinner under the error
-    if (m) m.textContent = msg || "Signal lost. See the browser console.";
+    if (m) m.textContent = msg || "The map could not load. Refresh to try again.";
   }
 
   // No-WebGL fallback: the nightly job renders the latest day as a still picture
@@ -1533,37 +1492,88 @@
       const meta = await getJSON("assets/static-day.json");
       const img = el("staticImg");
       await new Promise((ok, bad) => { img.onload = ok; img.onerror = bad; img.src = "assets/static-day.png"; });
-      img.alt = `Degraded GPS share per cell on ${meta.day}, centred on the Baltic`;
+      img.alt = `Share of aircraft reporting degraded GPS in each area on ${fmtDate(meta.day)}, centered on the Baltic`;
       el("staticCap").innerHTML =
-        `Latest day in the archive, ${escapeHtml(meta.day)}: share of aircraft reporting degraded GPS per cell. ` +
-        `A still picture with no basemap; hatched cells had too few aircraft to judge, bare ground had no aircraft seen, ` +
+        `Share of aircraft reporting degraded GPS in each area on ${escapeHtml(fmtDate(meta.day))}, the newest day. ` +
+        `Hatched areas had too few aircraft to measure, bare ground had no aircraft seen, ` +
         `and dashed outlines mark closed or reduced-coverage airspace. ` +
-        `<a href="methodology.html">Methodology</a> · <a href="validation.html">Validation</a>`;
+        `<a href="methodology.html">How the map works</a>`;
       el("staticDay").hidden = false;
       el("loader").classList.add("has-static");
     } catch (e) { /* no picture: the message alone is still accurate */ }
   }
 
-  // ---------- the check card ----------
-  function fold(box, shut) {
-    box.classList.toggle("collapsed", shut);
-    box.querySelector("[data-collapse]").setAttribute("aria-expanded", String(!shut));
+  // ---------- panels ----------
+  // One at a time: the check, the settings, the regions, the key and the phone menu.
+  // Opening one closes the others, a selected area and an open region.
+  const PANELS = [["checkBtn", "checkCard"], ["settingsBtn", "settingsPanel"], ["regionsBtn", "regionsPanel"],
+    ["keyBtn", "keyPanel"], ["navToggle", "navLinks"]];
+  const panelOpen = () => state.panel != null;
+  function showPanel(i, on) {
+    const [btn, box] = PANELS[i].map(el);
+    state.panel = on ? i : null;
+    if (box.id === "navLinks") box.classList.toggle("open", on); else box.hidden = !on;
+    btn.setAttribute("aria-expanded", String(on));
+    return on ? box : btn;
   }
-  let checkFrom = null;   // the control that opened the card gets focus back
-  function openCheck(from) {
-    checkFrom = from;
-    el("checkCard").hidden = false;
-    el("checkBtn").setAttribute("aria-expanded", "true");
-    el("checkCard").focus();
+  function closePanel(refocus) {
+    if (!panelOpen()) return;
+    const btn = showPanel(state.panel, false);
+    if (refocus) btn.focus();
   }
-  function closeCheck(refocus) {
-    if (el("checkCard").hidden) return;
-    el("checkCard").hidden = true;
-    el("checkBtn").setAttribute("aria-expanded", "false");
-    // the ? button sits in the folded menu on a phone: fall back to the link
-    if (refocus) (checkFrom && checkFrom.offsetParent ? checkFrom : el("checkBtn")).focus();
+  function openPanel(i) {
+    closePanel(); clearPin(); closeRegion(); hideZoneCard();
+    state.hoverHex = null;
+    resetReadout();
+    const box = showPanel(i, true);
+    if (box.hasAttribute("tabindex")) box.focus();
   }
-  const toggleCheck = (from) => el("checkCard").hidden ? openCheck(from) : closeCheck(true);
+  function wirePanels() {
+    PANELS.forEach(([btn], i) => el(btn).addEventListener("click", () => (state.panel === i ? closePanel(true) : openPanel(i))));
+    for (const id of ["checkClose", "keyClose"]) el(id).addEventListener("click", () => closePanel(true));
+    document.addEventListener("pointerdown", (e) => {
+      if (panelOpen() && !PANELS[state.panel].some((id) => el(id).contains(e.target))) closePanel();
+    });
+  }
+
+  // ---------- the view in the address ----------
+  // ?day=2026-12-10&view=compared&area=841f...&region=baltic&map=55.00,24.00,4.2&hide=cities&show=borders
+  // Each part is left out while it stands at its default, so the plain address
+  // always opens the newest day. A selected area names its day, because its
+  // reading belongs to that day.
+  const VIEWS = { compared: "anomaly", aircraft: "coverage" };
+  const TICKS = { quiet: "quietToggle", few: "hatchToggle", airspace: "airspaceToggle", cities: "citiesToggle" };
+  let saveTimer = 0;
+  function saveView() {
+    if (!state.booted) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {   // browsers limit how often the address may change
+      const q = new URLSearchParams(location.search), days = state.manifest.days;
+      const put = (k, v) => (v ? q.set(k, v) : q.delete(k));
+      const c = map.getCenter(), z = map.getZoom();
+      const home = Math.abs(c.lng - HOME.center[0]) < 0.01 && Math.abs(c.lat - HOME.center[1]) < 0.01 && Math.abs(z - HOME.zoom()) < 0.01;
+      put("day", (state.idx < days.length - 1 || state.pinnedHex) && days[state.idx]);
+      put("view", Object.keys(VIEWS).find((k) => VIEWS[k] === state.mode));
+      put("area", state.pinnedHex);
+      put("region", state.activeRegion);
+      put("map", !home && [c.lat.toFixed(2), c.lng.toFixed(2), z.toFixed(1)].join(","));
+      put("hide", Object.keys(TICKS).filter((k) => !el(TICKS[k]).checked).join(","));
+      put("show", el("regionalToggle").checked && "borders");
+      const s = q.toString().replace(/%2C/g, ",");
+      history.replaceState(null, "", location.pathname + (s ? "?" + s : "") + location.hash);
+    }, 300);
+  }
+  // Read once, before the first day is drawn. A part that makes no sense is ignored.
+  function readView() {
+    const q = new URLSearchParams(location.search), list = (k) => (q.get(k) || "").split(",");
+    const [lat, lng, zoom] = list("map").map(parseFloat);
+    return {
+      day: q.get("day"), mode: VIEWS[q.get("view")] || "raw", area: q.get("area"),
+      region: state.regions[q.get("region")] ? q.get("region") : null,
+      camera: Math.abs(lat) <= 85 && Math.abs(lng) <= 540 && zoom >= 0 ? { center: [lng, lat], zoom } : null,
+      hide: list("hide"), show: list("show"),
+    };
+  }
 
   // ---------- boot ----------
   async function boot() {
@@ -1595,46 +1605,25 @@
     state.airspace = Object.fromEntries((airspace.zones || []).map((z) => [z.id, z]));
     addAirspace();
 
-    // (legend text is set by setMode below, called after controls are wired)
-
     // scrubber bounds
     const n = manifest.days.length;
     el("slider").max = Math.max(0, n - 1);
     el("slider").value = n - 1;
     buildTicks();
-    buildChips();
-    // trend strip + the honest coverage-span readout (reads the actual archive
-    // span, never hardcoded — it grows as the backfill deepens).
-    el("trendCoverage").textContent =
-      `Coverage: ${manifest.days[0]} → ${manifest.days.at(-1)} · ${n} days`;
-    // a check: one cell on one day, with at least the aircraft floor (data/trend.json)
-    const checks = state.trend.reduce((sum, d) => sum + d.measured, 0);
-    if (checks) {
-      el("checks").innerHTML = `<b>${(checks / 1e6).toFixed(1)} million</b> daily GPS checks since ${manifest.days[0].slice(0, 4)}`;
-      el("checks").hidden = false;
-    }
+    buildRegionList();
     wireTrend();
 
     // wire controls
+    const view = readView();
+    for (const [k, id] of Object.entries(TICKS)) el(id).checked = !view.hide.includes(k);
+    el("regionalToggle").checked = view.show.includes("borders");
     document.querySelectorAll("#modeToggle button").forEach((b) =>
       b.addEventListener("click", () => setMode(b.dataset.mode)));
-    const quietEl = el("quietToggle"), hatchEl = el("hatchToggle"),
-          airspaceEl = el("airspaceToggle"),
-          citiesEl = el("citiesToggle"), regionalEl = el("regionalToggle");
-    quietEl.checked = state.quiet;      // default on
-    hatchEl.checked = state.hatch;      // default on
-    airspaceEl.checked = state.airspaceOn;  // default on
-    citiesEl.checked = state.cities;    // default on
-    regionalEl.checked = state.regional;// default off
-    quietEl.addEventListener("change", (e) => setQuiet(e.target.checked));
-    hatchEl.addEventListener("change", (e) => setHatch(e.target.checked));
-    airspaceEl.addEventListener("change", (e) => setAirspace(e.target.checked));
-    citiesEl.addEventListener("change", (e) => setCities(e.target.checked));
-    regionalEl.addEventListener("change", (e) => setRegional(e.target.checked));
-    setQuiet(state.quiet);           // apply initial visibility to the carpet layer
-    setHatch(state.hatch);           // hatch defaults ON — show the sensor-desert
-    setCities(state.cities);
-    setRegional(state.regional);
+    for (const [id, set] of [["quietToggle", setQuiet], ["hatchToggle", setHatch], ["airspaceToggle", setAirspace],
+                             ["citiesToggle", setCities], ["regionalToggle", setRegional]]) {
+      set(el(id).checked);
+      el(id).addEventListener("change", (e) => { set(e.target.checked); saveView(); });
+    }
     el("slider").addEventListener("input", (e) => {
       if (state.playing) togglePlay();
       goTo(+e.target.value);
@@ -1643,84 +1632,63 @@
     el("mapDate").addEventListener("click", toggleCalendar);
     el("dpPrev").addEventListener("click", () => shiftMonth(-1));
     el("dpNext").addEventListener("click", () => shiftMonth(1));
-    el("drClose").addEventListener("click", closeRegion);
-    el("checkBtn").addEventListener("click", (e) => toggleCheck(e.currentTarget));
-    el("helpBtn").addEventListener("click", (e) => { el("navLinks").classList.remove("open"); toggleCheck(e.currentTarget); });
-    el("checkClose").addEventListener("click", () => closeCheck(true));
-    document.addEventListener("pointerdown", (e) => {
-      if (!e.target.closest(".check, #helpBtn")) closeCheck(false);
+    el("drClose").addEventListener("click", () => { closeRegion(); el("regionsBtn").focus(); });
+    wirePanels();
+    // On a phone, and in a very short window, the curve starts folded: the day,
+    // play and the key stay on screen.
+    const foldTimeline = (shut) => {
+      el("scrubber").classList.toggle("collapsed", shut);
+      el("tlToggle").setAttribute("aria-expanded", String(!shut));
+      el("tlToggle").textContent = shut ? "Show timeline" : "Hide timeline";
+      syncBars();
+      if (!shut) { drawTrend(); declutterPinLabels(); }
+    };
+    foldTimeline(window.innerHeight < 520 || PHONE());
+    el("tlToggle").addEventListener("click", () => {
+      foldTimeline(!el("scrubber").classList.contains("collapsed"));
+      map.easeTo({ padding: mapPadding(), duration: 0 });
     });
-    // Mobile nav: the hamburger toggles the links dropdown; tapping a link or
-    // outside closes it. (Hidden on desktop, where the links flow inline.)
-    const navToggle = el("navToggle"), navLinks = el("navLinks");
-    if (navToggle && navLinks) {
-      navToggle.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const open = navLinks.classList.toggle("open");
-        navToggle.setAttribute("aria-expanded", String(open));
-      });
-      navLinks.querySelectorAll("a").forEach((a) =>
-        a.addEventListener("click", () => navLinks.classList.remove("open")));
-      document.addEventListener("click", (e) => {
-        if (navLinks.classList.contains("open") &&
-            !navLinks.contains(e.target) && e.target !== navToggle)
-          navLinks.classList.remove("open");
-      });
-    }
-    // Collapsible overlay panels: every arrow tab folds its box (or the
-    // timeline) away to declutter the map, and unfolds it again.
-    document.querySelectorAll("[data-collapse]").forEach((btn) =>
-      btn.addEventListener("click", () => {
-        const box = btn.closest(".collapsible");
-        if (!box) return;
-        fold(box, !box.classList.contains("collapsed"));
-        if (box.id === "scrubber" && box.classList.contains("collapsed")) meaning(null);
-        // the trend svg has zero width while the scrubber is folded, so redraw it
-        // once the timeline is expanded and the strip has a measurable width.
-        if (box.id === "scrubber" && !box.classList.contains("collapsed")) {
-          drawTrend(); declutterPinLabels();
-        }
-        if (box.id === "scrubber") { syncBars(); map.easeTo({ padding: mapPadding(), duration: 0 }); }
-        requestAnimationFrame(placeControls);
-      }));
-    // The timeline starts open; only a very short window folds its curve away
-    // (the key, the date and play stay on screen either way).
-    // On a phone it starts as one compact bar that opens on a tap: the day, play
-    // and what an uncoloured cell means stay on screen.
-    if (window.innerHeight < 520 || PHONE()) fold(el("scrubber"), true);
-    document.querySelectorAll("#scrubber .means").forEach((b) => {
-      b.title = b.dataset.means || "";
-      b.setAttribute("aria-expanded", "false");
-      b.setAttribute("aria-controls", "legendCap");
-      b.addEventListener("click", () => meaning(b));
-    });
-    el("legend").addEventListener("click", () => {
-      if (PHONE() && el("scrubber").classList.contains("collapsed"))
-        el("scrubber").querySelector("[data-collapse]").click();
-    });
-    // The layer options and the region list start folded, so the first thing on
-    // screen is the map; each opens from its own name.
-    fold(el("controlsPanel"), true);
-    fold(el("regionBox"), true);
     document.addEventListener("keydown", (e) => {
       // a focused control keeps its own keys: the slider its arrows, a button its Space
-      const own = e.target.closest && e.target.closest("button, a, input, summary");
-      if (!el("checkCard").hidden && e.key === "Escape") { closeCheck(true); return; }
-      if (!el("datePicker").hidden && e.key === "Escape") { closeCalendar(); return; }
-      if (own && own.type === "range") return;
+      const own = e.target.closest && e.target.closest("button, a, input, summary, canvas");
+      if (e.key === "Escape") {
+        if (panelOpen()) closePanel(true);
+        else if (!el("datePicker").hidden) { closeCalendar(); el("mapDate").focus(); }
+        else if (state.activeRegion) { closeRegion(); el("regionsBtn").focus(); }
+        else { hideZoneCard(); clearPin(); }
+        return;
+      }
+      if (own && (own.type === "range" || own.tagName === "CANVAS")) return;
       if (e.key === "ArrowLeft") goTo(state.idx - 1);
       else if (e.key === "ArrowRight") goTo(state.idx + 1);
       else if (e.key === " " && !own) { e.preventDefault(); togglePlay(); }
-      else if (e.key === "Escape") closeRegion();
     });
 
-    window.addEventListener("resize", () => requestAnimationFrame(placeControls));
-    setMode(state.mode);      // sync legend/buttons to the default view
+    setMode(view.mode);      // sync the key and the buttons to the view
     map.setPadding(mapPadding());   // the framing, set before the first paint
+    if (view.camera) map.jumpTo(view.camera);
     drawTrend(); declutterPinLabels();
-    await goTo(n - 1);        // newest day
+    const asked = view.day ? manifest.days.indexOf(view.day) : n - 1;
+    await goTo(asked < 0 ? n - 1 : asked);
+    el("app").classList.remove("booting");
     el("loader").classList.add("hide");
-    placeControls();
+    state.booted = true;
+    if (asked < 0) toast(/^\d{4}-\d\d-\d\d$/.test(view.day)
+      ? `The archive has no data for ${fmtDate(view.day)}, so this is the newest day.` : "The address names no day in the archive, so this is the newest.");
+    else if (view.area && !state.failed) {
+      const rec = state.dayData.get(view.area);
+      if (!rec) toast("No aircraft were seen in that area on this day.");
+      else {
+        if (!view.camera) { const [lat, lng] = h3.cellToLatLng(rec.hex); map.jumpTo({ center: [lng, lat] }); }
+        pinArea(rec);
+      }
+    } else if (view.region) {
+      if (!view.camera) flyToRegion(view.region, 0);
+      openRegion(view.region);
+    }
+    if (!state.pinnedHex) showHint();
+    saveView();
+    map.on("moveend", saveView);
   }
 
   // kick off (route any async throw to an honest loader message)
@@ -1737,7 +1705,7 @@
   }
   if (asked) { here.searchParams.delete("v"); history.replaceState(null, "", here); }
   const kick = () => initMap().catch((e) =>
-    fail(e, "Couldn't start the map. See the browser console and refresh."));
+    fail(e, "Couldn't start the map. Refresh to try again."));
   if (document.readyState !== "loading") kick();
   else document.addEventListener("DOMContentLoaded", kick);
 })();

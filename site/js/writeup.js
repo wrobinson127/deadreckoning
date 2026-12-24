@@ -36,8 +36,8 @@
   var SHORT = {
     "Baltic Sea": "Baltic", "Eastern Mediterranean": "E. Med", "Black Sea": "Black Sea",
     "US Southwest Test Ranges": "US SW", "Kaliningrad Approaches": "Kaliningrad",
-    "Persian Gulf / Strait of Hormuz": "Persian Gulf", "Levant (Israel / Lebanon)": "Levant",
-    "Western Ukraine / Border Airspace": "W. Ukraine", "Korean Peninsula": "Korea", "Red Sea": "Red Sea"
+    "Persian Gulf and Strait of Hormuz": "Persian Gulf", "Levant (Israel and Lebanon)": "Levant",
+    "Western Ukraine and Border Airspace": "W. Ukraine", "Korean Peninsula": "Korea", "Red Sea": "Red Sea"
   };
   var shortName = function (n) { return SHORT[n] || n; };
 

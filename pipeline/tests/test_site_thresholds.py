@@ -32,6 +32,7 @@ def test_app_reads_the_manifest_and_its_fallbacks_agree():
         assert f"state.{name} = manifest.{key}" in js
         assert float(re.search(rf"^    {name}: ([0-9.]+),", js, re.M).group(1)) == value
     assert "QUIET_MAX" not in js and "UNUSUAL_Z" not in js
+    assert re.search(r"const AREA_RES = (\d+);", js).group(1) == str(C.H3_RESOLUTION)
 
 
 def test_static_picture_uses_the_same_limits():
@@ -58,10 +59,9 @@ def test_the_count_of_checks_comes_from_the_data():
     for d in (trend["series"][0], trend["series"][-1]):
         recs = dailyio.read_daily(dailyio.daily_path(d["date"]))
         assert d["measured"] == sum(r["n_aircraft"] >= C.MIN_AIRCRAFT_FLOOR for r in recs)
-    for page, script in (("index.html", "app.js"), ("methodology.html", "methodology.js")):
-        html, js = _read("site", page), _read("site", "js", script)
-        assert 'id="checks" hidden' in html and "d.measured" in js and "daily GPS checks since " in js
-        assert not re.search(r"[0-9] million", html + js), "never typed by hand"
+    html, js = _read("site", "methodology.html"), _read("site", "js", "methodology.js")
+    assert 'id="checks" hidden' in html and "d.measured" in js and "daily GPS checks since " in js
+    assert not re.search(r"[0-9] million", html + js), "never typed by hand"
     assert f"one area on one day, with at least {C.MIN_AIRCRAFT_FLOOR} aircraft" in " ".join(_read("site", "methodology.html").split())
 
 

@@ -56,7 +56,7 @@
     },
     {
       "type": "Feature",
-      "properties": { "id": "levant", "display_name": "Levant (Israel / Lebanon)", "draft": false },
+      "properties": { "id": "levant", "display_name": "Levant (Israel and Lebanon)", "draft": false },
       "geometry": {
         "type": "Polygon",
         "coordinates": [[
@@ -67,7 +67,7 @@
     },
     {
       "type": "Feature",
-      "properties": { "id": "persian-gulf", "display_name": "Persian Gulf / Strait of Hormuz", "draft": false },
+      "properties": { "id": "persian-gulf", "display_name": "Persian Gulf and Strait of Hormuz", "draft": false },
       "geometry": {
         "type": "Polygon",
         "coordinates": [[
@@ -91,7 +91,7 @@
     },
     {
       "type": "Feature",
-      "properties": { "id": "ukraine-west", "display_name": "Western Ukraine / Border Airspace", "draft": false },
+      "properties": { "id": "ukraine-west", "display_name": "Western Ukraine and Border Airspace", "draft": false },
       "geometry": {
         "type": "Polygon",
         "coordinates": [[

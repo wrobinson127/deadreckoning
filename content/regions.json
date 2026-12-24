@@ -113,7 +113,7 @@
     },
     {
       "id": "levant",
-      "display_name": "Levant (Israel / Lebanon)",
+      "display_name": "Levant (Israel and Lebanon)",
       "centroid": [
         32.5,
         35.0
@@ -138,7 +138,7 @@
     },
     {
       "id": "persian-gulf",
-      "display_name": "Persian Gulf / Strait of Hormuz",
+      "display_name": "Persian Gulf and Strait of Hormuz",
       "centroid": [
         26.5,
         56.5
@@ -193,7 +193,7 @@
     },
     {
       "id": "ukraine-west",
-      "display_name": "Western Ukraine / Border Airspace",
+      "display_name": "Western Ukraine and Border Airspace",
       "centroid": [
         49.5,
         27.0

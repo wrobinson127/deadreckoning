@@ -149,7 +149,7 @@ regions:
           note: "Operator-facing airspace advisory tracking Cyprus/eastern-Med GNSS spoofing reports."
 
   - id: levant
-    display_name: "Levant (Israel / Lebanon)"
+    display_name: "Levant (Israel and Lebanon)"
     centroid: [32.5, 35.0]
     context:
       typical_causes: >-
@@ -180,7 +180,7 @@ regions:
           note: "UT Austin researchers' high-confidence source attribution to Ein Shemer Airfield."
 
   - id: persian-gulf
-    display_name: "Persian Gulf / Strait of Hormuz"
+    display_name: "Persian Gulf and Strait of Hormuz"
     centroid: [26.5, 56.5]
     context:
       typical_causes: >-
@@ -245,7 +245,7 @@ regions:
           note: "Red Sea/Hormuz interference context and sporadic persistence through 2025."
 
   - id: ukraine-west
-    display_name: "Western Ukraine / Border Airspace"
+    display_name: "Western Ukraine and Border Airspace"
     centroid: [49.5, 27.0]
     context:
       typical_causes: >-

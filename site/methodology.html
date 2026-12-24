@@ -5,453 +5,219 @@
 <script>(function(){try{var t=localStorage.getItem('dr_theme');if(t!=='light'&&t!=='dark')t='dark';document.documentElement.setAttribute('data-theme',t);}catch(e){document.documentElement.setAttribute('data-theme','dark');}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Methodology: DeadReckoning</title>
-<meta name="description" content="How DeadReckoning infers GPS/GNSS interference from ADS-B Navigation Integrity Category (NIC), and what it can and cannot see." />
+<meta name="description" content="How DeadReckoning finds degraded GPS in the reports that aircraft broadcast, and what the map cannot show." />
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
 <link rel="alternate icon" href="assets/favicon.png" type="image/png" />
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="css/style.css" />
-<style>
-  figure.chart { margin: 20px 0 24px; }
-  figure.chart .plot { min-height: 60px; }
-  .plot svg { max-width: 100%; height: auto; }
-  .plot text { font-family: var(--mono); }
-  .plot [aria-label="tip"] text { font-family: var(--mono); }
-  figure.chart figcaption { font-size: 12.5px; color: var(--ink-dim); margin-top: 8px; line-height: 1.5; }
-  figure.chart figcaption .dated { display: block; color: var(--ink-faint); font-family: var(--mono);
-    font-size: 11px; margin-top: 4px; }
-  /* The data-viz charts sit on a solid readout panel (a framed figure) that
-     follows the page theme; the chart marks/text recolor per theme in JS. */
-  figure.chart.viz { background: var(--bg-panel); border: 1px solid var(--line); border-radius: var(--radius);
-    padding: 14px 16px 10px; }
-  figure.chart.viz figcaption { margin-top: 6px; }
-  table.glance { width: 100%; }
-  table.glance th.num, table.glance td.num { text-align: right; font-variant-numeric: tabular-nums; }
-  /* Wide tables (the glance table, the NIC/rc ladder) scroll horizontally on
-     narrow screens instead of clipping their right-hand columns; on desktop they
-     fit and don't scroll. */
-  .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  .table-scroll table { width: auto; min-width: 100%; margin: 0; }
-  .table-scroll td, .table-scroll th { white-space: nowrap; }
-  /* Callouts read as solid boxes, not a left-accent bar. */
-  .doc .callout { border: 1px solid var(--line-2); border-left: 1px solid var(--line-2);
-    background: var(--bg-panel); border-radius: var(--radius); }
-  .specs-divider { margin: 46px 0 6px; border: 0; border-top: 1px solid var(--line); }
-  #full-specifications { scroll-margin-top: 70px; }
-</style>
 </head>
 <body>
-<div id="app" style="position:static;display:block;min-height:100%;">
+<div id="app">
   <header class="topbar">
-    <a class="brand" href="index.html" style="text-decoration:none">DEAD<span class="dot">·</span>RECKONING</a>
+    <a class="brand" href="index.html">DeadReckoning</a>
     <span class="spacer"></span>
-    <nav><a href="index.html">Map</a><a href="methodology.html">Methodology</a><a href="validation.html">Validation</a><a href="about.html">About</a><button class="nav-help" data-theme-toggle aria-label="toggle light or dark theme">☾</button></nav>
+    <nav class="doc-nav"><a href="index.html">Map</a><a href="methodology.html" aria-current="page">Methodology</a><a href="validation.html">Validation</a><a href="about.html">About</a><button class="theme-btn" data-theme-toggle aria-label="Switch theme">☾</button></nav>
   </header>
 
   <main class="doc">
-    <a class="backlink" href="index.html">← back to the map</a>
+    <h1>How the map works</h1>
+    <p>Aircraft broadcast how much they trust their own GPS position. DeadReckoning collects those reports for every day, and it shows the share of each area's aircraft that reported a problem that day. Where that share is high, something may be interfering with GPS.</p>
+    <p id="checks" hidden><strong id="checksN"></strong> A check is one area on one day, with at least 5 aircraft.</p>
 
-    <article class="essay">
-      <h1>How airliners accidentally became jamming sensors</h1>
+    <h2>What an aircraft reports</h2>
+    <p>Airliners broadcast their position several times a second through a system called <a href="https://www.faa.gov/about/office_org/headquarters_offices/avs/offices/afx/afs/afs400/afs410/ads-b" target="_blank" rel="noopener">ADS-B</a>. Each position comes with a number from 0 to 11, which is called the <a href="https://insidegnss.com/protecting-gnss-for-safe-aviation/" target="_blank" rel="noopener">Navigation Integrity Category</a> (NIC). A high number means that the aircraft can vouch for its position to within a few meters. When GPS is jammed or spoofed, the number can fall, often to 0, which means "integrity unknown". On the day that we measured this, 13 July 2026, about 85% of the degraded reports were a 0, so the map is largely a map of aircraft that reported unknown integrity.</p>
+    <p>Jamming drowns out the satellite signal. Spoofing feeds the receiver a false position. The map shows that GPS became unreliable, but it does not tell jamming from spoofing.</p>
 
-      <p>Right now, in a handful of places around the world, airline pilots are flying through airspace where GPS no longer works. Their navigation systems can't get a reliable fix, because something may be interfering with it. This happens far more often than most people realize. Pilots and regulators report it, but few public records let you compare one place over time.</p>
+    <h2>Why one aircraft is not enough</h2>
+    <p>One aircraft can report a low number because its receiver is faulty or because its antenna is blocked in a turn. Interference affects every receiver in the same place, so a reading is stronger when many aircraft report the same problem. The map measures nothing where it saw fewer than 5 aircraft. From 5 to 9 aircraft the confidence is medium, because one or two aircraft can color an area. From 10 it is high.</p>
+    <p>Each area on the map is a hexagon of about 1,770 km², roughly thirty miles across. An aircraft counts as degraded in an area when more than half of its reports there have a NIC of 6 or lower. At NIC 6, an aircraft vouches for its position only to within roughly 1 km. The color of an area is the share of its aircraft that are degraded.</p>
 
-      <p>DeadReckoning tracks where it's happening. It maps GPS interference worldwide, day by day, using a signal that passenger aircraft have been broadcasting the whole time.</p>
+    <h2>Where the map can't see</h2>
+    <p>The map needs aircraft, so it marks the places where it has too few of them.</p>
+    <ul>
+      <li><strong>Little or no degraded GPS</strong> has a faint teal tint. At least 5 aircraft were seen, and fewer than 1 in 10 reported degraded GPS. This does not mean zero.</li>
+      <li><strong>Too few aircraft</strong> has diagonal lines. Fewer than 5 aircraft were seen, so nothing is measured. This does not mean that GPS was working.</li>
+      <li><strong>No aircraft seen</strong> is bare ground. No airborne aircraft sent a NIC that a receiver heard, so there is no reading at all.</li>
+      <li><strong>Airspace outlines</strong> are dashed. They mark airspace that is closed, widely avoided, or a known GPS testing range.</li>
+    </ul>
+    <p>The worst interference can be exactly where the map sees least, because airlines avoid war zones and closed airspace. For example, Western Ukraine and the airspace around Kaliningrad are thinly covered, although interference has been <a href="https://www.defensenews.com/global/europe/2025/07/02/researchers-home-in-on-origins-of-russias-baltic-gps-jamming/" target="_blank" rel="noopener">reported there for years</a>. The readings near such airspace come mostly from aircraft that fly around its edges. Oceans and remote regions are often empty for a different reason: few receivers on the ground can hear the aircraft there.</p>
+    <figure>
+      <div class="plot" data-chart="sensor"></div>
+      <figcaption>Each square is a region on the map. An aircraft counts once in every area that it crosses. <span data-dated></span></figcaption>
+    </figure>
 
-      <p>Strictly, what the aircraft reveal is interference: the signal has become unreliable. Jamming is one cause, drowning out the signal; spoofing, feeding receivers a false position, is another. This map shows where GPS has stopped being trustworthy, without always distinguishing which technique did it.</p>
+    <h2>How a day is compared with normal</h2>
+    <p>Some areas have degraded GPS almost every day. The view called "Compared with normal" shows where a day was worse than usual for that area. It uses the area's own earlier days: up to 28 of them, at least 7, and none more than 60 days before.</p>
+    <p>The color shows how far an area was above its own normal. An area is flagged as unusual only when at least 1 in 10 of its aircraft were degraded and that share was at least 1 standard deviation above normal. Some colored areas are under 1 in 10, so select an area to read its share. Grey means that GPS is bad there, but no worse than it has been lately, or that there isn't enough recent history to compare.</p>
 
-      <p>The interference is not random. Independent reporting describes GPS interference as a growing feature of modern conflict, clustering around war zones, contested borders, and military exercises. When it happens, civilian aircraft lose a basic tool of navigation, ships and drones drift off course, and the disruption ripples outward. Knowing where GPS is failing, and when, is a way of watching those conflicts from the outside.</p>
+    <h2>What the map does not show</h2>
+    <ul>
+      <li><strong>Who or what caused it.</strong> A low NIC shows that an aircraft lost confidence in its position. It does not show why. For example, a high reading over a test range in the American Southwest could be a scheduled test that was announced in advance. The region pages say what public sources report about causes, and they label it as interpretation.</li>
+      <li><strong>Some spoofing.</strong> The map can miss some spoofing. A spoofed receiver can take the false signal for a real one and <a href="https://aireon.com/wp-content/uploads/2026/04/White-Paper-GNSS-Spoofing-Detection-in-Aviation-1.0-1-1.pdf" target="_blank" rel="noopener">keep reporting a high number</a>.</li>
+      <li><strong>Proof from a single area.</strong> Faulty equipment, and signals that bounce off mountains, can lower the number without any interference.</li>
+      <li><strong>Short events.</strong> Each reading covers a whole day, so interference that lasts a few hours can be lost in the day's total.</li>
+      <li><strong>Days without data.</strong> Six days are missing from the timeline because their source data are missing or unusable. They were not quiet days.</li>
+    </ul>
 
-      <p>Every airliner constantly reports how confident it is in its own GPS position. That number is meant for air traffic control. But when GPS is interfered with, the number drops, and it drops for every aircraft in the area at the same time. Enough planes reporting trouble in the same place, on the same day, is a reliable sign that GPS is being interfered with there. Collect those reports over months and you can map interference across the globe without any special access, because the data was public all along.</p>
+    <h2>How it was checked</h2>
+    <p>The archive was compared with the table in which the European Union Aviation Safety Agency (EASA) ranks the most affected flight information regions. Across 20 of those tables, the archive found a median 94% of the regions in EASA's top 20 that had enough aircraft to score. About half of the archive's own list is not in EASA's table, the order of the two lists agrees only weakly, and neither list is ground truth. <a href="validation.html">Read the validation</a>.</p>
 
-      <p>This piece explains how that works, and, just as importantly, where the map goes dark and why.</p>
-
-      <h2>The accidental sensor</h2>
-
-      <p>Every modern airliner broadcasts its position several times a second over a system called <a href="https://www.faa.gov/about/office_org/headquarters_offices/avs/offices/afx/afs/afs400/afs410/ads-b" target="_blank" rel="noopener">ADS-B</a>, so that air traffic control and nearby aircraft always know where it is. Bundled into that broadcast is a smaller, less obvious number: a measure of how much the aircraft trusts the position it just reported. It is called the <a href="https://insidegnss.com/protecting-gnss-for-safe-aviation/" target="_blank" rel="noopener">Navigation Integrity Category</a>, or NIC, and it runs from 0 to 11. A high number means the aircraft's GPS receiver is confident its position is accurate to within a few meters. A low number means it can no longer make that guarantee.</p>
-
-      <p>The number exists for safety, not for detecting jamming. It tells other aircraft and controllers when a plane's position can be trusted for tasks like spacing and collision avoidance. But it has a useful side effect. When GPS is jammed, the receiver loses its ability to confirm how accurate its own position is, and the integrity number falls, often all the way to zero, which the standard defines as "integrity unknown." That collapse is not a malfunction in the aircraft. It is the aircraft correctly reporting that the satellite signal it depends on has stopped being reliable.</p>
-
-      <h2>One plane proves nothing</h2>
-
-      <p>A single aircraft reporting low integrity means very little. Its receiver could be faulty, its antenna blocked by the airframe in a turn, or the reading could be a momentary glitch. Equipment fails in ordinary ways all the time. If the map treated one unhappy aircraft as evidence of interference, it would be wrong constantly.</p>
-
-      <p>The signal only becomes trustworthy when many aircraft agree. Interference affects a place, not a plane: it degrades every receiver in the affected area at once, regardless of airline, aircraft type, or equipment. So DeadReckoning does not just track individual aircraft, it looks for that shared pattern. It divides the world into cells, roughly thirty miles across, and for each one asks the same question: on this day, did most of the distinct aircraft that passed through report degraded integrity here? When the answer is yes across many separate aircraft, ordinary equipment failure stops being a plausible explanation. Interference does.</p>
-
-      <p>The map also refuses to guess. A cell needs a minimum number of aircraft passing through before it will show any reading at all. Below that floor, there simply is not enough evidence, and the cell stays blank.</p>
-
-      <h2>The honesty problem</h2>
-
-      <p>Interference maps can be confusing and hard to read, and DeadReckoning tries not to be. A cell can be dark for two completely different reasons. It can be genuinely calm, watched by plenty of aircraft that all report healthy GPS. Or it can be dark because almost no aircraft fly there, so there is nothing to measure. A map that shows both the same way tells you far less than it appears to.</p>
-
-      <p>DeadReckoning displays them differently on purpose. Cells with strong coverage and no interference are shown in a faint teal wash, and cells with too little air traffic to judge are drawn as a dim diagonal hatch rather than being colored as calm. The instrument shows its own blind spots plainly. A reader can always tell the difference between "nothing is happening here" and "we cannot see what is happening here," because confusing the two is how a map starts lying by omission.</p>
-
-      <h2>The sensor-desert paradox</h2>
-
-      <p>That distinction leads to the hardest limit of the whole approach. The instrument depends on commercial aircraft, and commercial aircraft avoid danger. They do not fly over active war zones, closed airspace, or the most heavily contested borders. So the places where interference is often most intense are frequently the places with the fewest aircraft to detect it.</p>
-
-      <p>The result is a paradox at the center of the map. Western Ukraine and the airspace around Kaliningrad, where interference has been <a href="https://www.defensenews.com/global/europe/2025/07/02/researchers-home-in-on-origins-of-russias-baltic-gps-jamming/" target="_blank" rel="noopener">reported for years</a>, are thinly covered, because so few civilian flights travel this airspace. The signal that does get through comes from the edges: the aircraft still transiting nearby, skirting the danger rather than crossing it. DeadReckoning marks these regions and explains why they are sparse, but it cannot pretend to see into airspace that civil aviation has abandoned. The map is sharpest where aircraft are dense and normal life continues, and it is dimmest in exactly the places that matter most. Any honest reading of it has to hold both of those facts at once.</p>
-
-      <figure class="chart viz">
-        <div class="plot" data-chart="sensor"></div>
-        <figcaption>Mean daily aircraft coverage against mean interference, one point per tracked region (log x). <span class="dated" data-dated></span> <span class="src">Source: DeadReckoning daily aggregates of adsb.lol ADS-B data (ODbL).</span></figcaption>
-      </figure>
-
-      <h2>Why memory matters</h2>
-
-      <p>Other tools already map GPS interference, and <a href="https://gpsjam.org/" target="_blank" rel="noopener">GPSJam</a>'s daily maps go back to 14 February 2022. DeadReckoning was built around one question: how does today compare to what this place is normally like?</p>
-
-      <p>That comparison is the point of keeping an archive. For every cell and every date, DeadReckoning works out what was normal from that cell's own earlier days. On the anomaly layer, each day is measured against that normal, so a region that is always degraded is marked as degraded but not unusual, while a sudden jump in a place that is usually clean stands out sharply, even when the raw numbers are modest. Interference means something different depending on where it happens, and only a record over time separates a place that is chronically noisy from one that just changed.</p>
-
-      <p>A record with context also prevents a basic error of reading. Heavy interference over a military test range in the American Southwest could be a scheduled exercise, published in advance. Over a contested border, it could be something else. The map attaches the context that is publicly known to each region and its events, so you can check it before deciding what a reading means.</p>
-
-      <figure class="chart">
-        <div class="table-scroll"><table class="glance" id="glanceTable"></table></div>
-        <figcaption>Every currently tracked region: mean and peak daily degraded ratio, its current classification, and the count of annotated events. Classifications are the current read for this window, not permanent labels. <span class="dated" data-dated></span> <span class="src">Source: DeadReckoning daily aggregates of adsb.lol ADS-B data (ODbL).</span></figcaption>
-      </figure>
-
-      <h2>The method</h2>
-
-      <p>Every reading on the map rests on a few explicit choices. An aircraft counts as degraded when its reported integrity crosses the point where its position is too loose to trust for navigation. A cell appears only when enough aircraft pass through it to make the reading meaningful. A cell gets a score only when it has enough recent days to establish its normal. Each threshold is set once and applied identically everywhere on the map, on every day.</p>
-
-      <p>The full specifications, and how much the results move as each threshold changes, are set out <a href="#full-specifications">below</a>. What matters here is that the reasoning is on the table: the same rules, drawn the same way, everywhere, so the map can be examined rather than simply believed.</p>
-
-      <figure class="chart viz">
-        <div class="plot" data-chart="distribution"></div>
-        <figcaption>Distribution of the per-cell degraded ratio across every cell-day meeting the five-aircraft floor (log y). <span class="dated" data-dated></span> <span class="src">Source: DeadReckoning daily aggregates of adsb.lol ADS-B data (ODbL).</span></figcaption>
-      </figure>
-
-      <h2>The close</h2>
-
-      <p>DeadReckoning is built entirely from open data, and everything it produces is open in turn. The aggregated data is published under the Open Database License, the same terms as the flight data it comes from. The code is MIT licensed and public. The whole system runs on infrastructure that costs nothing to operate.</p>
-
-      <p>There is far more in the data than one map can show. The archive grows forward every night, and the questions it can answer sharpen as it deepens: whether interference tends to lead or follow the events near it, how spoofing differs from simple jamming, which regions are beginning to shift. Those are the next things to build. GPS interference has become a routine feature of modern conflict.</p>
-    </article>
-
-    <hr class="specs-divider" />
     <section id="full-specifications">
       <h2>Full specifications</h2>
-      <p class="lede">The complete technical reference behind the essay above: what NIC is, the
-      inference rule and thresholds with their sensitivity, the honesty rules, validation, the
-      limits of the instrument, and licensing. Nothing here is new; it is the detail the essay
-      leaves out.</p>
 
-      <h3>What NIC is</h3>
-      <p>Every ADS-B–equipped aircraft broadcasts a <strong>Navigation Integrity
-      Category</strong> (NIC), an integer from <code>0</code> to <code>11</code>,
-      alongside its position. NIC states how tightly the aircraft's own navigation
-      system can bound the error on the position it is transmitting. It is paired
-      with a <em>radius of containment</em> (<code>rc</code>, in metres). High NIC
-      means a small, trustworthy containment radius; low NIC means a large one.</p>
-      <p>When GNSS (GPS, Galileo, GLONASS, BeiDou) is jammed or spoofed, receivers
-      lose the ability to bound their error, and NIC falls, often all the way to
-      <code>0</code> ("integrity unknown"). Many aircraft in one area reporting low
-      NIC <em>at the same time</em> is the fingerprint of interference in that
-      airspace. Our sample day shows the containment ladder cleanly:</p>
-      <div class="table-scroll">
-      <table>
-        <tr><th>NIC</th><th>11</th><th>10</th><th>9</th><th>8</th><th>7</th><th>6</th><th>5</th><th>4</th><th>3</th></tr>
-        <tr><td>median rc (m)</td><td>8</td><td>25</td><td>75</td><td>186</td><td>371</td><td>926</td><td>1852</td><td>3704</td><td>7408</td></tr>
-      </table>
-      </div>
+      <details class="more">
+        <summary>What NIC measures</summary>
+        <p>Every ADS-B-equipped aircraft broadcasts a Navigation Integrity Category (NIC), an integer from 0 to 11, alongside its position. NIC states how tightly the aircraft's own navigation system can bound the error on the position it is transmitting. It is paired with a radius of containment (<code>rc</code>, in meters). High NIC means a small containment radius; low NIC means a large one.</p>
+        <p>When GNSS (GPS, Galileo, GLONASS, BeiDou) is jammed or spoofed, receivers can lose the ability to bound their error, and NIC then falls, often all the way to 0 ("integrity unknown"). When a large share of the aircraft in one area report low NIC on the same day, that is a sign of interference in that airspace. These are the values on the reference day, 13 July 2026:</p>
+        <div class="table-scroll">
+        <table>
+          <tr><th>NIC</th><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td></tr>
+          <tr><th>Median rc (m)</th><td>8</td><td>25</td><td>75</td><td>186</td><td>371</td><td>926</td><td>1,852</td><td>3,704</td><td>7,408</td></tr>
+        </table>
+        </div>
+      </details>
 
-      <h3>The inference rule</h3>
-      <p>Interference is inferred from <strong>multiple proximate aircraft</strong>,
-      never a single report. The pipeline:</p>
-      <ol>
-        <li>Streams a full UTC day of open ADS-B traces from
-        <a href="https://www.adsb.lol" target="_blank" rel="noopener">adsb.lol</a>.</li>
-        <li>Keeps only <strong>airborne</strong> positions that carry a NIC value
-        (ground positions and non-positional records are dropped).</li>
-        <li>Bins each position into an <strong>H3 resolution-4 cell</strong>
-        (a hexagon of ~1,770 km²).</li>
-        <li>For each aircraft in each cell, marks it <em>degraded</em> if the
-        <strong>majority</strong> of its NIC reports there are
-        <code>nic ≤ 6</code> (containment radius ≳ 1 km).</li>
-        <li>Computes each cell's <code>bad_ratio</code> = degraded aircraft ÷ unique
-        aircraft.</li>
-      </ol>
-      <div class="callout">
-        The unit of "degraded" is the <strong>aircraft</strong>, not the report.
-        One aircraft lingering with poor reception cannot make a cell look jammed;
-        the signal only rises when many distinct aircraft agree.
-      </div>
+      <details class="more">
+        <summary>How each reading is made</summary>
+        <p>Interference is inferred from the share of an area's aircraft that are degraded, and only where at least 5 aircraft were seen. For each day, the pipeline:</p>
+        <ol>
+          <li>Streams a full UTC day of open ADS-B traces from <a href="https://www.adsb.lol" target="_blank" rel="noopener">adsb.lol</a>.</li>
+          <li>Keeps only airborne positions that carry a NIC value. Ground positions and records without a position are dropped.</li>
+          <li>Puts each position into an area. An area is one H3 resolution-4 cell, a hexagon of about 1,770 km².</li>
+          <li>Marks each aircraft in each area as degraded if the majority of its NIC reports there are 6 or lower (a containment radius of about 1 km or more).</li>
+          <li>Divides the degraded aircraft by the unique aircraft in the area. The data files call this <code>bad_ratio</code>.</li>
+        </ol>
+        <p>The unit is the aircraft, not the report. One aircraft that lingers with poor reception therefore counts once, however many reports it sends. In an area with few aircraft it can still be a large part of the share: one of 5 aircraft is 20%.</p>
+      </details>
 
-      <h3>Thresholds &amp; their sensitivity</h3>
-      <p>The degraded threshold <code>nic ≤ 6</code> is chosen because NIC 6
-      corresponds to a containment radius of roughly 1 km, the point at which a
-      position is too loose to trust for navigation. NIC 7 and above (rc &lt; ~370 m)
-      are treated as healthy.</p>
-      <div class="callout">
-        <strong>Design decision: <code>nic = 0</code> counts as degraded.</strong>
-        On the reference day the degraded signal is dominated by <code>nic = 0</code>
-        reports (~85% of all degraded points): aircraft dropped to "integrity
-        unknown," which is the <em>expected physical signature</em> of a receiver
-        under interference that can no longer bound its own error. Excluding it would
-        throw away the strongest evidence of GPS denial, so it is folded in
-        deliberately. Spatially this behaves as a real signal should: it concentrates
-        in known interference zones (Baltic/Kaliningrad up to 1.0) and is near-absent
-        over a quiet control (central US ~0.10 max).
-        <strong>Sensitivity (kept on the record):</strong> the degraded-point
-        fraction is <strong>5.98% including <code>nic = 0</code></strong> vs
-        <strong>0.87% excluding it</strong>. Sample-day figures, so the map is
-        largely a <code>nic = 0</code> density surface, and you should read it as
-        one. A per-cell <em>strict</em> view (<code>1 ≤ nic ≤ 6</code>) is a planned
-        toggle to show that band directly. All thresholds live in a single config
-        file and are versioned with the data.
-      </div>
+      <details class="more">
+        <summary>The NIC threshold, and how much it matters</summary>
+        <p>The threshold is NIC 6 or lower because NIC 6 corresponds to a containment radius of roughly 1 km, the point at which a position is too loose to trust for navigation. NIC 7 and above (a radius below about 370 m) is treated as healthy.</p>
+        <p>Only airborne aircraft that report a NIC are counted, so other aircraft may have been in an area that has no reading.</p>
+        <p><strong>NIC 0 counts as degraded.</strong> On the reference day, NIC 0 reports are about 85% of all degraded points. These are aircraft that dropped to "integrity unknown", which is the expected signature of a receiver under interference that can no longer bound its own error. Leaving them out would throw away the strongest evidence of GPS denial, so they are included on purpose. They behave as a real signal should: they concentrate in known interference zones (Baltic and Kaliningrad, up to 100% of an area's aircraft) and are nearly absent over a quiet control area (central US, about 10% at most).</p>
+        <p><strong>Sensitivity.</strong> The degraded share of points is 5.98% with NIC 0 and 0.87% without it. These are figures for the reference day. The map is therefore largely a map of NIC 0, and you should read it as one.</p>
+        <p>All thresholds are in a single configuration file and are versioned with the data. They are the same everywhere on the map and on every day.</p>
+        <figure>
+          <div class="plot" data-chart="distribution"></div>
+          <figcaption>How many areas had each share of degraded aircraft, counting every area on every day with at least 5 aircraft. The vertical scale is logarithmic. <span data-dated></span></figcaption>
+        </figure>
+      </details>
 
-      <h3>Confidence &amp; the honesty rule</h3>
-      <p>Every cell ships with its unique-aircraft count and a confidence tier:
-      <strong>high</strong> (≥10 aircraft), <strong>medium</strong> (5–9), and
-      <strong>insufficient</strong> (&lt;5). Cells below the minimum-aircraft floor
-      are <em>never</em> rendered as a value or a confident color. On the map they
-      appear as a dim diagonal hatch (the <em>Low-sample cells</em> toggle). This is
-      the whole point of the instrument: <strong>you can always tell "no
-      interference" from "no coverage."</strong></p>
-      <p>That distinction only works if coverage is <em>visible</em>: a dark cell
-      could mean "watched and calm" or "nobody was looking." So measured-but-quiet
-      airspace draws a faint <em>watched-airspace</em> carpet (the <em>Quiet
-      coverage</em> toggle, on by default). It is a whisper that never competes with a
-      real bloom, but it turns the black background into an honest three-state
-      reading: <strong>quiet</strong> (watched, calm), <strong>degraded</strong>
-      (the signal), <strong>hatched</strong> (too few aircraft to judge). A cell
-      counts as quiet only if fewer than 1 in 10 of its aircraft reported degraded
-      GPS. The limit comes from the highest cell in the central US quiet control area
-      on one day (0.098, 13 July 2026), so quiet does not mean zero. On the anomaly layer, cells above that line that are not unusual for
-      their place are drawn in grey, never as quiet.</p>
+      <details class="more">
+        <summary>Confidence, and areas with too few aircraft</summary>
+        <p>Every area has a count of unique aircraft and a confidence level: high (10 or more aircraft), medium (5 to 9), or insufficient (fewer than 5). An area below 5 aircraft is never drawn with a value or a color. It has diagonal lines instead.</p>
+        <p>Areas that were measured and had little or no degraded GPS get a faint teal tint, so that you can tell them from areas that nobody was watching. An area gets the tint only if fewer than 1 in 10 of its aircraft reported degraded GPS. The limit comes from the highest area in the central US quiet control on one day (0.098, 13 July 2026), so the tint does not mean zero. In the "Compared with normal" view, an area above that limit is grey if it is not unusual for its place. It is never teal.</p>
+        <p>Map settings can make the teal tint and the diagonal lines fainter, but cannot hide them. The "Aircraft seen" view has no teal tint, because it shows how many aircraft were seen and not their GPS.</p>
+      </details>
 
-      <h3>The sensor-desert paradox</h3>
-      <p>There is a fourth state, and it is the most important caveat in the whole
-      instrument. We measure interference <em>where civil aircraft fly</em>, which
-      is systematically <strong>not</strong> the airspace that is closed or avoided.
-      When airspace is closed or widely avoided the sky empties and the sensors leave
-      with the traffic, so the worst jamming can sit inside a dark zone that means
-      <em>"nobody was looking,"</em> not <em>"all clear."</em> We see the
-      <em>edges</em> of such airspace, not its interior. The overlay describes the
-      instrument's blindness (an airspace-status fact), not the reasons behind it.</p>
-      <p>The <strong>Airspace context</strong> overlay (on by default) keeps that
-      honest. A violet dashed outline with a faint wash (a hue never used for signal)
-      marks airspace that is <strong>closed to civil aviation</strong> (e.g. Ukraine,
-      since Feb 2022), of <strong>reduced coverage</strong> (e.g. Russia, widely
-      avoided and thin on volunteer receivers), or a <strong>known test area</strong>
-      (US ranges where GPS testing is recurring and announced). Each zone card leads
-      with the regulatory fact and its source; click a zone to read it. So the fourth
-      reading is <strong>outlined</strong>: the instrument is blind here, and that
-      blindness is itself information. Zone outlines are drawn from Natural Earth
-      boundaries as context, not precise airspace geometry.</p>
-      <p><strong>Not every dark cell is a zone.</strong> Oceanic and remote-region
-      darkness reflects <em>terrestrial ADS-B receiver range</em> (roughly 250&nbsp;nm
-      offshore before line-of-sight runs out) and volunteer-receiver sparsity, not
-      airspace status. The traffic-density <strong>Coverage</strong> view is the
-      honest instrument for where the sensors are; the zone layer is reserved for
-      regulatory / conflict causes only. A dark ocean is a coverage fact, not a
-      closed zone.</p>
+      <details class="more">
+        <summary>Closed and avoided airspace</summary>
+        <p>The map measures interference where civil aircraft fly, which is systematically not the airspace that is closed or avoided. When airspace closes, the aircraft leave, and the measurements leave with them. The worst jamming can therefore be inside an empty zone, where the emptiness means that nobody was looking. It does not mean that GPS was fine. The map sees the edges of such airspace and not its interior.</p>
+        <p>A violet dashed outline with a faint tint marks three kinds of airspace: closed to civil aviation (for example Ukraine, since February 2022), reduced coverage (for example Russia, which is widely avoided and has few volunteer receivers), and known test areas (US ranges where GPS testing is recurring and announced). Select an outline to read its status and its sources. The outlines describe what the map cannot see, not the reasons behind it. They are drawn from Natural Earth boundaries as context and are not precise airspace geometry.</p>
+        <p>Not every empty area is a zone. Oceans and remote regions are empty because of the range of ground receivers (roughly 250 nautical miles offshore, where the line of sight runs out) and because volunteer receivers are sparse there. The "Aircraft seen" view shows where the measurements are.</p>
+      </details>
 
-      <h3>A worked example: one sensor, three places</h3>
-      <p>The instrument's core lesson is that <em>the reading is not the analysis</em>.
-      NIC records a loss of integrity, not its cause or intent, which is why
-      context lives in the region profiles, not the color scale.</p>
-      <ul>
-        <li><strong>Kaliningrad &amp; the Baltic</strong>: a chronic, wide-area
-        degradation beside an active conflict; European reporting attributes it to
-        Russian electronic-warfare activity. Here degraded NIC is the <em>baseline</em>,
-        not the anomaly.</li>
-        <li><strong>Central US</strong>: a quiet control. This is what "clear" looks
-        like on the same sensor, and it's why a lit-up region elsewhere is
-        meaningful rather than an artifact of the method.</li>
-        <li><strong>US Southwest (White Sands / NTTR)</strong>: test ranges
-        with scheduled, publicly NOTAM'd GPS-test exercises, so the first step with a
-        degraded reading here is to look for a published notice. The three announced
-        White Sands test windows we checked, all in May 2026, did not stand out from
-        ordinary days in this archive. That does not mean they had no effect, because
-        a daily total dilutes a test that lasts a few hours.</li>
-      </ul>
-      <div class="callout">
-        This is the whole thesis in one comparison: an instrument shows you
-        <em>where</em> integrity degrades; deciding <em>what it means</em> is
-        analysis, done with sources, never asserted by the map.
-      </div>
+      <details class="more">
+        <summary>The same reading in three places</summary>
+        <p>NIC records a loss of integrity. It does not record the cause or the intent, so the context is in the region pages and not in the colors.</p>
+        <ul>
+          <li><strong>Kaliningrad and the Baltic:</strong> degradation is chronic and covers a wide area beside an active conflict. European reporting attributes it to Russian electronic warfare. Here degraded NIC is the normal state.</li>
+          <li><strong>Central US:</strong> this is the quiet control. It shows what the same measure looks like where GPS works, so the method does not give high readings everywhere.</li>
+          <li><strong>US Southwest (White Sands and the Nevada Test and Training Range):</strong> these ranges hold scheduled GPS tests that are announced in public notices, so the first step with a high reading here is to look for a notice. The three announced White Sands test windows we checked, all in May 2026, did not stand out from ordinary days in this archive. That does not mean they had no effect, because a daily total dilutes a test that lasts a few hours.</li>
+        </ul>
+      </details>
 
-      <h3>Validation</h3>
-      <p>Two checks keep this honest:</p>
-      <p><strong>Internal (quantified).</strong> On the reference day, known chronic
-      zones light up as expected while a deliberate control stays dark:</p>
-      <div class="table-scroll">
-      <table>
-        <tr><th>Zone</th><th>cells ≥5 aircraft</th><th>max degraded ratio</th></tr>
-        <tr><td>Kaliningrad / Baltic</td><td>121</td><td>1.00</td></tr>
-        <tr><td>Eastern Med / Cyprus</td><td>181</td><td>0.67</td></tr>
-        <tr><td>Central US (quiet control)</td><td>212</td><td>0.10</td></tr>
-      </table>
-      </div>
-      <p>Signal and background separate cleanly; the method isn't lighting up
-      everywhere aircraft fly.</p>
-      <p><strong>External (independent reference).</strong> The persistent hotspots
-      this archive surfaces (the Baltic/Kaliningrad corridor and the eastern
-      Mediterranean) are the same regions independently mapped as chronic
-      GNSS-interference zones by live trackers such as
-      <a href="https://gpsjam.org" target="_blank" rel="noopener">GPSJam</a> and
-      Flightradar24. GPSJam lets you pick a past date, so you can compare most
-      days directly. A <strong>dated side-by-side cross-check for
-      2026-07-13</strong> found agreement on every major hot zone: Baltic/Kaliningrad,
-      the Black Sea western rim through Istanbul and eastern Turkey, Moscow-area
-      spots, and the eastern Mediterranean. That held despite the two projects drawing on
-      <em>different</em> feeder networks (adsb.lol vs ADS-B Exchange). Two independent
-      pipelines agreeing on the same date is strong corroboration; the writeup and
-      caveats are in
-      <a href="https://github.com/wrobinson127/deadreckoning/tree/main/docs/validation/2026-07-13" target="_blank" rel="noopener">docs/validation/2026-07-13</a>.
-      It is visual corroboration between two ADS-B-derived estimates, not validation
-      against ground truth.</p>
-      <p><strong>Against EASA's ranked table.</strong> A registered, FIR-by-FIR
-      comparison with the European Union Aviation Safety Agency's published
-      ranking, and with its earlier named lists, is on the
-      <a href="validation.html">Validation</a> page.</p>
+      <details class="more">
+        <summary>The tracked regions compared</summary>
+        <div class="table-scroll"><table id="glanceTable"></table></div>
+        <p>The daily figure is the average across the region's measured areas. The first column is the average of those daily figures over all days. <span data-dated></span></p>
+      </details>
 
-      <h3>Normal &amp; anomaly</h3>
-      <p>Chronic zones are interesting; <em>change</em> is more interesting. Each
-      reading is judged against that cell's own normal: the mean and standard deviation of
-      <code>bad_ratio</code> on its most recent days before that date with at least 5
-      aircraft. The score is how many standard deviations above that normal the cell sits.
-      The default map view shows the raw ratio; a toggle shows this anomaly score, and
-      flags a degraded cell that scores 1 or more. Cells above their own normal but under
-      10% degraded are tinted too; they are not flagged. Grey means GPS is bad
-      there, but no worse than it has been lately.</p>
-      <p id="checks" hidden><strong id="checksN"></strong> A check is one area on one day,
-      with at least 5 aircraft.</p>
-      <p>Three limits decide which days count. They are judgment calls, so here is how far
-      the result moves with each, over the archive to 18 December 2026:</p>
-      <ul>
-        <li><strong>Up to 28 days, never the day itself.</strong> With 14 instead, 8.6% of
-        degraded readings would switch between flagged and not flagged; with 56, 7.5%.</li>
-        <li><strong>At least 7 days.</strong> With fewer there is no score: a degraded cell
-        is drawn grey, and its readout says "too few days to tell". That is 2.7% of degraded
-        readings. Asking for 14 would make it 5.2%, and turn 1.2% of degraded
-        readings from flagged to grey.</li>
-        <li><strong>None more than 60 days before.</strong> At 90, 2.2% of degraded
-        readings would have no score, and 0.5% would switch between flagged and not flagged.</li>
-      </ul>
-      <p>The archive starts on 16 February 2023, so its first 7 days have no scores and the
-      next few weeks have more gaps than usual. The map says so on those days.</p>
+      <details class="more">
+        <summary>Checks against other sources</summary>
+        <p><strong>Known zones and a quiet control.</strong> On the reference day, known chronic zones show high readings while a deliberate control does not:</p>
+        <div class="table-scroll">
+        <table>
+          <tr><th>Zone</th><th class="num">Areas with 5 or more aircraft</th><th class="num">Highest degraded share</th></tr>
+          <tr><td>Kaliningrad and Baltic</td><td class="num">121</td><td class="num">100%</td></tr>
+          <tr><td>Eastern Mediterranean and Cyprus</td><td class="num">181</td><td class="num">67%</td></tr>
+          <tr><td>Central US (quiet control)</td><td class="num">212</td><td class="num">10%</td></tr>
+        </table>
+        </div>
+        <p><strong>Other live maps.</strong> The persistent hotspots in this archive, the Baltic and Kaliningrad corridor and the eastern Mediterranean, are the same regions that <a href="https://gpsjam.org" target="_blank" rel="noopener">GPSJam</a> and Flightradar24 map as chronic interference zones. GPSJam's daily maps go back to 14 February 2022, so you can compare most days directly. A side-by-side check for 13 July 2026 found agreement on every major hot zone: the Baltic and Kaliningrad, the Black Sea's western rim through Istanbul and eastern Turkey, spots around Moscow, and the eastern Mediterranean. The two projects draw on different receiver networks (adsb.lol and ADS-B Exchange), so the agreement is strong corroboration. It is a visual comparison of two estimates that both come from ADS-B. It is not validation against ground truth. The images and caveats are in <a href="https://github.com/wrobinson127/deadreckoning/tree/main/docs/validation/2026-07-13" target="_blank" rel="noopener">the project repository</a>.</p>
+        <p><strong>EASA's ranked table.</strong> A comparison with EASA's ranked table and with its earlier named lists, registered in advance, is on the <a href="validation.html">Validation</a> page.</p>
+      </details>
 
-      <h3>What this instrument cannot see</h3>
-      <ul>
-        <li><strong>Coverage bias.</strong> The signal exists only where aircraft
-        fly and where ground receivers hear them. Open ocean, closed airspace
-        (e.g. much of wartime Ukraine and the Black Sea), and receiver-sparse
-        regions read as <em>no data</em>, not as <em>no interference</em>.</li>
-        <li><strong>Equipment &amp; multipath false positives.</strong> Old or
-        faulty avionics, and dense-terrain multipath, can lower NIC without any
-        interference. The multiple-aircraft rule suppresses most of this, but a
-        single anomalous cell is never proof.</li>
-        <li><strong>Cause.</strong> NIC degradation shows <em>that</em> integrity
-        dropped, not <em>why</em> or <em>by whom</em>. Attribution lives only in the
-        region context profiles, with sources, and is labeled as analyst interpretation,
-        not asserted by the map.</li>
-        <li><strong>Spoofing vs jamming.</strong> v1 measures integrity degradation
-        broadly; distinguishing spoofing (false positions) from jamming (lost
-        positions) is future work.</li>
-      </ul>
+      <details class="more">
+        <summary>How normal is worked out</summary>
+        <p>Each reading is judged against that area's own normal: the mean and standard deviation of its degraded share on its most recent days before that date with at least 5 aircraft. The score is how many standard deviations above that normal the area is. In very steady areas the standard deviation is set to at least 0.02 (2 percentage points), so that a tiny change does not count as unusual. A degraded area that scores 1 or more is flagged. Areas above their own normal but under 10% degraded are colored too; they are not flagged.</p>
+        <p>Three limits decide which days count. They are judgment calls, so here is how far the result moves with each, over the archive to 18 December 2026:</p>
+        <ul>
+          <li><strong>Up to 28 days, never the day itself.</strong> With 14 instead, 8.6% of degraded readings would switch between flagged and not flagged; with 56, 7.5%.</li>
+          <li><strong>At least 7 days.</strong> With fewer there is no score: a degraded area is drawn grey, and its details say "Too few earlier days to compare". That is 2.7% of degraded readings. If the limit were 14 days, 5.2% of degraded readings would have no score, and 1.2% would change from flagged to grey.</li>
+          <li><strong>None more than 60 days before.</strong> At 90, 2.2% of degraded readings would have no score, and 0.5% would switch between flagged and not flagged.</li>
+        </ul>
+        <p>The archive starts on 16 February 2023, so its first 7 days have no scores and the next few weeks have more gaps than usual. The map says so on those days.</p>
+      </details>
 
-      <h3>Verification &amp; quality</h3>
-      <p>The instrument is built to be checked, not trusted on faith.</p>
-      <ul>
-        <li><strong>Independent review passes.</strong> Every batch goes through
-        separate reviews for code correctness, content sourcing, visual design, and a
-        pre-publication audit before it ships. No pass reviews its own author's
-        summary.</li>
-        <li><strong>Automated tests with regression guards.</strong> A suite of tests locks
-        the honesty rules in place: the majority-rule boundary, the math behind each cell's normal,
-        parser filtering, draft gating, and a check that every listed day resolves to
-        a present, well-formed artifact.</li>
-        <li><strong>Deterministic pipeline.</strong> Re-running a day regenerates its
-        file byte-for-byte, and every derived aggregate is reproducible from the
-        dailies.</li>
-        <li><strong>Sources are link-verified.</strong> Region, event, and airspace
-        sources are checked live, and claims are corrected before content clears
-        draft.</li>
-      </ul>
-      <p>The external cross-check against independent instruments is covered under
-      Validation above.</p>
+      <details class="more">
+        <summary>All known limits</summary>
+        <ul>
+          <li><strong>Coverage.</strong> A reading exists only where aircraft fly and where ground receivers hear them. Open ocean, closed airspace (for example much of wartime Ukraine and the Black Sea), and regions with few receivers have no data. That does not mean they have no interference.</li>
+          <li><strong>False positives.</strong> Old or faulty avionics, and signals that bounce off terrain (multipath), can lower NIC without any interference. The rule that at least 5 aircraft must be seen reduces this, but a single unusual area is never proof.</li>
+          <li><strong>Cause.</strong> A low NIC shows that integrity dropped. It does not show why, or who did it. Attribution appears only in the region pages, with sources, and is labeled as analyst interpretation.</li>
+          <li><strong>Spoofing and jamming.</strong> The archive measures any loss of integrity. It does not separate spoofing (false positions) from jamming (lost positions).</li>
+        </ul>
+      </details>
 
-      <h3>Reading the map honestly (design semantics)</h3>
-      <p>The color choices are part of the method, not decoration. A few rules make
-      the map trustworthy:</p>
-      <ul>
-        <li><strong>Colorblind-safe, verified per theme.</strong> Every
-        meaning-bearing ramp uses colorblind-safe palette families and is verified
-        for monotonic lightness on both the light and dark grounds; formal
-        per-deficiency simulation is on the roadmap.</li>
-        <li><strong>Saturated red means one thing.</strong> Alarm-red is reserved for
-        extreme anomaly and appears nowhere else, so a red cell is never
-        ambiguous.</li>
-        <li><strong>Insufficient data is never a value.</strong> Cells below the
-        aircraft floor render as a hatch, distinct from both quiet and signal. Low
-        sample never earns a confident color.</li>
-        <li><strong>Context is outlined, never filled.</strong> Airspace zones and
-        event markers use outlines and markers in a hue never used for signal, so
-        annotation can never be read as data.</li>
-        <li><strong>The numbers stay honest.</strong> Ramp scaling can be nonlinear
-        for legibility, but the value shown on hover or click is always the true
-        number.</li>
-      </ul>
+      <details class="more">
+        <summary>Tests and review</summary>
+        <ul>
+          <li><strong>Review.</strong> Every batch of work goes through separate reviews for code, sources and visual design, and an audit before it is published. No review relies on the author's own summary.</li>
+          <li><strong>Automated tests.</strong> They cover the majority rule at its boundary, the calculation of each area's normal, the filtering of the raw data, the hiding of drafts, and whether every listed day has a complete file.</li>
+          <li><strong>Reproducible files.</strong> Running a day again produces the same file byte for byte, and every derived figure can be rebuilt from the daily files.</li>
+          <li><strong>Sources.</strong> The links for regions, events and airspace are checked, and claims are corrected before the text stops being a draft.</li>
+        </ul>
+      </details>
 
-      <h3>Archive coverage &amp; gaps</h3>
-      <p>The archive is dense, not continuous, and the missing days are worth
-      naming rather than papering over. A day with no source dump is not a quiet
-      day; it renders as absent, and the scrubber simply has nothing to show.</p>
-      <p><strong>The archive begins 2023-02-16.</strong> That is not a choice we
-      made, it is the first UTC day adsb.lol published a dump for. Nothing earlier
-      exists to ingest, so the record starts there and no amount of backfilling
-      moves it.</p>
-      <p>Six days inside the archive's span carry no data, each for a reason we can
-      state:</p>
-      <ul>
-        <li><strong>2023-03-10, 2026-05-05.</strong> A release exists upstream but
-        its payload is a placeholder that yields zero aircraft, so the pipeline
-        records the day as a gap rather than as an empty measurement.</li>
-        <li><strong>2023-12-31, 2024-12-31, 2025-12-31.</strong> Each year's final
-        day was tagged upstream without an archive payload attached.</li>
-        <li><strong>2026-05-06.</strong> The only dump for this day is
-        MLAT-only. MLAT positions are computed by ground receivers timing a signal,
-        not reported by the aircraft itself, so they carry no aircraft-reported
-        integrity figure. Ingesting them would produce a number that looks like NIC
-        but is not, so we exclude the day on purpose.</li>
-      </ul>
-      <p>Two source-quality notes apply to days that <em>are</em> present:</p>
-      <ul>
-        <li><strong>2023-02-16 to 2023-03-02</strong> predate the publisher settling
-        on its production tagging, and carry far fewer contributing feeders (roughly
-        0.1 to 1 GB of traces per day, against about 3 GB later on). The traces are
-        real, but coverage is thin, so most cells in this fortnight fall below the
-        aircraft floor and render as hatch. That is the honesty rule doing its job,
-        not a rendering fault.</li>
-        <li><strong>2025-05-28 to 2025-06-10</strong> were published under a
-        temporary tag suffix rather than the usual production one. The dumps are
-        the same size and shape as the days on either side, and are treated
-        identically.</li>
-      </ul>
-      <p>Coverage within a present day varies enormously by region, which is a
-      separate matter from a missing day and is covered under the sensor-desert
-      paradox above.</p>
+      <details class="more">
+        <summary>What the colors mean</summary>
+        <ul>
+          <li><strong>Color vision.</strong> Every color scale uses a colorblind-safe palette family, and its lightness rises or falls steadily on both the light and dark backgrounds. It has not been tested with a formal simulation of each kind of color blindness.</li>
+          <li><strong>Red in the "Compared with normal" view</strong> marks scores of 5 or more. The "Degraded GPS" view has reds in its own scale, with a different meaning.</li>
+          <li><strong>Outlines and markers</strong> show context. Airspace has a dashed violet outline and events have square markers, so neither looks like a filled area.</li>
+          <li><strong>Exact numbers.</strong> A color scale can be nonlinear so that it is easier to read, but the number shown for an area is always the measured one.</li>
+        </ul>
+      </details>
 
-      <h3>Time, data &amp; licensing</h3>
-      <p>Everything is <strong>UTC</strong>; the source dumps are UTC days. Source
-      flight data © <a href="https://www.adsb.lol" target="_blank" rel="noopener">adsb.lol</a>
-      feeders and partners, published under the
-      <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License (ODbL) 1.0</a>.
-      Our per-day aggregates are a derivative database, also published under ODbL;
-      only aggregates are retained; raw traces are deleted after processing. The
-      project code is MIT. Basemap © OpenStreetMap contributors via OpenFreeMap.</p>
+      <details class="more" id="missing-days">
+        <summary>The days in the archive</summary>
+        <p id="newest" hidden></p>
+        <p>The archive begins on 16 February 2023, because that is the first UTC day for which adsb.lol published data. A day with no source data is missing from the timeline. It was not a quiet day. Six days inside the archive have no data:</p>
+        <ul>
+          <li><strong>10 March 2023 and 5 May 2026.</strong> A release exists, but its contents are a placeholder with no aircraft.</li>
+          <li><strong>31 December 2023, 2024 and 2025.</strong> The last day of each year was published without its data file.</li>
+          <li><strong>6 May 2026.</strong> The only data for this day are MLAT positions. Ground receivers compute those by timing a signal, so they carry no integrity figure from the aircraft. Using them would produce a number that looks like NIC but is not, so the day is excluded on purpose.</li>
+        </ul>
+        <p>Two groups of days in the archive need a note:</p>
+        <ul>
+          <li><strong>16 February to 2 March 2023</strong> have far fewer receivers (roughly 0.1 to 1 GB of traces per day, against about 3 GB later on). The traces are real, but coverage is thin, so most areas in this fortnight have too few aircraft to measure.</li>
+          <li><strong>28 May to 10 June 2025</strong> were published under a temporary label. The files are the same size and shape as those of the days on either side, and are treated identically.</li>
+        </ul>
+        <p>Coverage on any one day also varies enormously by region.</p>
+      </details>
+
+      <details class="more">
+        <summary>Time, data and licenses</summary>
+        <p>Every day and time is UTC. Source flight data © <a href="https://www.adsb.lol" target="_blank" rel="noopener">adsb.lol</a> feeders and partners, published under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License (ODbL) 1.0</a>. The daily aggregates are a derivative database, also published under ODbL. Only aggregates are kept; raw traces are deleted after processing. The project code is MIT. Basemap © OpenStreetMap contributors via <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>.</p>
+      </details>
     </section>
-
-    <a class="backlink" href="index.html">← back to the map</a>
   </main>
 
   <footer class="site-footer">
-    <span class="mono">DEAD·RECKONING</span>
     <span>Built by <a href="https://walker-robinson.com" target="_blank" rel="noopener">Walker Robinson</a></span>
     <span>Data © adsb.lol (ODbL 1.0)</span>
     <span>Code MIT</span>
