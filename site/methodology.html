@@ -70,7 +70,7 @@
       <details class="more">
         <summary>What NIC measures</summary>
         <p>Every ADS-B-equipped aircraft broadcasts a Navigation Integrity Category (NIC), an integer from 0 to 11, alongside its position. NIC states how tightly the aircraft's own navigation system can bound the error on the position it is transmitting. It is paired with a radius of containment (<code>rc</code>, in meters). High NIC means a small containment radius; low NIC means a large one.</p>
-        <p>When GNSS (GPS, Galileo, GLONASS, BeiDou) is jammed or spoofed, receivers can lose the ability to bound their error, and NIC then falls, often all the way to 0 ("integrity unknown"). Many aircraft that report low NIC in one area at the same time are the sign of interference in that airspace. These are the values on the reference day, 13 July 2026:</p>
+        <p>When GNSS (GPS, Galileo, GLONASS, BeiDou) is jammed or spoofed, receivers can lose the ability to bound their error, and NIC then falls, often all the way to 0 ("integrity unknown"). When a large share of the aircraft in one area report low NIC on the same day, that is a sign of interference in that airspace. These are the values on the reference day, 13 July 2026:</p>
         <div class="table-scroll">
         <table>
           <tr><th>NIC</th><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td></tr>
@@ -81,7 +81,7 @@
 
       <details class="more">
         <summary>How each reading is made</summary>
-        <p>Interference is inferred from several aircraft that are close together, never from a single report. For each day, the pipeline:</p>
+        <p>Interference is inferred from the share of an area's aircraft that are degraded, and only where at least 5 aircraft were seen. For each day, the pipeline:</p>
         <ol>
           <li>Streams a full UTC day of open ADS-B traces from <a href="https://www.adsb.lol" target="_blank" rel="noopener">adsb.lol</a>.</li>
           <li>Keeps only airborne positions that carry a NIC value. Ground positions and records without a position are dropped.</li>
@@ -166,7 +166,7 @@
         <summary>All known limits</summary>
         <ul>
           <li><strong>Coverage.</strong> A reading exists only where aircraft fly and where ground receivers hear them. Open ocean, closed airspace (for example much of wartime Ukraine and the Black Sea), and regions with few receivers have no data. That does not mean they have no interference.</li>
-          <li><strong>False positives.</strong> Old or faulty avionics, and signals that bounce off terrain (multipath), can lower NIC without any interference. The rule that several aircraft must agree suppresses most of this, but a single unusual area is never proof.</li>
+          <li><strong>False positives.</strong> Old or faulty avionics, and signals that bounce off terrain (multipath), can lower NIC without any interference. The rule that at least 5 aircraft must be seen reduces this, but a single unusual area is never proof.</li>
           <li><strong>Cause.</strong> A low NIC shows that integrity dropped. It does not show why, or who did it. Attribution appears only in the region pages, with sources, and is labeled as analyst interpretation.</li>
           <li><strong>Spoofing and jamming.</strong> The archive measures any loss of integrity. It does not separate spoofing (false positions) from jamming (lost positions).</li>
         </ul>
@@ -187,7 +187,7 @@
         <ul>
           <li><strong>Color vision.</strong> Every color scale uses a colorblind-safe palette family, and its lightness rises or falls steadily on both the light and dark backgrounds. It has not been tested with a formal simulation of each kind of color blindness.</li>
           <li><strong>Red in the "Compared with normal" view</strong> marks scores of 5 or more. The "Degraded GPS" view has reds in its own scale, with a different meaning.</li>
-          <li><strong>Outlines and markers</strong> show context. Airspace has a dashed violet outline and events have yellow squares, so neither looks like a filled area.</li>
+          <li><strong>Outlines and markers</strong> show context. Airspace has a dashed violet outline and events have square markers, so neither looks like a filled area.</li>
           <li><strong>Exact numbers.</strong> A color scale can be nonlinear so that it is easier to read, but the number shown for an area is always the measured one.</li>
         </ul>
       </details>
