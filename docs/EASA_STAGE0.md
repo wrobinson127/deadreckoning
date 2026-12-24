@@ -1,7 +1,7 @@
 # EASA warnings against the archive: Stage 0 gate
 
-Slate project #10, Stage 0 only. Source plan: the hub research file
-`ideas/inbox/2026-11-16_easa-warnings_research.md` (section 4 gate, section 8
+Slate project #10, Stage 0 only. Source plan: a research note that is not published
+(section 4 gate, section 8
 stage table). No model calls, $0. This file stops at the gate; Walker rules on
 whether to continue.
 
