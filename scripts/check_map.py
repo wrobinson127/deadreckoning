@@ -283,10 +283,10 @@ def main():
             check(f"the hint is gone once an area was selected {at}", not pg.is_visible("#hint"))
 
             # the address: this area again in a new tab, then a view with everything set
-            pg.wait_for_timeout(500)
+            pg.wait_for_function("(hex) => location.search.includes('area=' + hex)", arg=area["hex"])
             again = ctx.new_page()
-            opened(again, pg.url)
-            again.wait_for_timeout(700)
+            opened(again, pg.evaluate("location.href"))
+            again.wait_for_selector("#roClose", state="visible")
             check(f"the address of an area opens it again {at}", f"area={area['hex']}" in pg.url and f"day={newest}" in pg.url
                   and again.inner_text("#roMain") == read, [pg.url, again.url])
             full = url + "?day=2024-06-01&view=compared&region=baltic&map=40.00,30.00,5.0&hide=few,cities&show=borders"
