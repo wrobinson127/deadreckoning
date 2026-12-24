@@ -1,6 +1,6 @@
 # Checking an open GPS-interference archive against Europe's official warnings
 
-*DRAFT for Walker's approval. Not for publication. Every sentence with a number
+*Approved by Walker Robinson, 19 November 2026. Every sentence with a number
 or a claim is checked against `docs/EASA_STAGE0.md` to `docs/EASA_STAGE3.md`.*
 
 ## Key findings

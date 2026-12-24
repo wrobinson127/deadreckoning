@@ -35,7 +35,7 @@ board/  = self-contained kanban (LOCAL working tool, gitignored — not publishe
 - **site/** — buildless: `index.html` (map), `methodology.html`, `about.html`,
   `js/app.js` (+`color.js`), `css/style.css`. Libs via pinned CDN.
 - **.github/workflows/** — `ci.yml` (tests, active) · `nightly.yml`
-  (fetch→process→commit→deploy, **DORMANT**; see "Going live").
+  (fetch→process→commit→deploy, scheduled nightly; see "Publishing").
 
 ## Conventions that bite
 - **All tunables live in `pipeline/config.py`.** No magic numbers elsewhere.
@@ -82,10 +82,10 @@ python -m http.server -d board 8001                # view board.html
 Raw dumps download to a scratch dir (`.scratch/`, or `$DR_SCRATCH`) and are
 deleted after each day — keep this off OneDrive-synced paths for big runs.
 
-## Going live (currently private + dormant, by design)
-1. Make the repo public. 2. Enable Pages → Source: **GitHub Actions**.
-3. Set repo variable **`NIGHTLY_ENABLED=true`** (Settings → Variables → Actions).
-The nightly workflow then processes yesterday and deploys. Manual test any time:
+## Publishing (public repo, nightly job on)
+Pages deploys from **GitHub Actions**. The repo variable **`NIGHTLY_ENABLED=true`**
+(Settings → Variables → Actions) turns the schedule on. Each night the workflow
+processes yesterday and deploys. Manual run any time:
 Actions → *Nightly build & deploy* → *Run workflow*.
 
 ## Depth / pointers
