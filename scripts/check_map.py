@@ -265,6 +265,7 @@ def main():
                 if (!c.flights || c.bad_aircraft <= 10) continue;
                 const [lat, lng] = h3.cellToLatLng(c.hex), p = __drMap.project([lng, lat]);
                 if (!(p.x > innerWidth * 0.4 && p.x < innerWidth - 60 && p.y > top + 60 && p.y < low)) continue;
+                if (document.elementFromPoint(p.x, p.y) !== __drMap.getCanvas()) continue;   // under a panel
                 // an airspace outline beside the point would answer the click instead
                 const near = __drMap.queryRenderedFeatures([[p.x - 9, p.y - 9], [p.x + 9, p.y + 9]]).map((f) => f.layer.id);
                 if (near.includes("hex-fill") && !near.some((id) => id.startsWith("airspace"))) return [c, [p.x, p.y]];
