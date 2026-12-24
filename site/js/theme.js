@@ -11,8 +11,8 @@
   function setIcons(theme) {
     document.querySelectorAll("[data-theme-toggle]").forEach((b) => {
       b.textContent = theme === "light" ? "☀" : "☾"; // ☀ sun / ☾ moon
-      b.setAttribute("aria-pressed", theme === "light" ? "true" : "false");
       b.title = theme === "light" ? "Switch to dark" : "Switch to light";
+      b.setAttribute("aria-label", b.title);
     });
   }
 

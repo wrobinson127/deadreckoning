@@ -24,6 +24,3 @@ def test_check_card_quotes_match_validation_page():
     assert len(quotes) >= 2
     for q in quotes:
         assert _text(q) in validation, _text(q)
-    # the large figure is the same number the quoted sentence states
-    num = re.search(r'class="check-num">([^<]+)<', index).group(1).strip()
-    assert num in _text(quotes[0])

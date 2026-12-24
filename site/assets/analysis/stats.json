@@ -42096,7 +42096,7 @@
       "classification": "quiet"
     },
     "levant": {
-      "name": "Levant (Israel / Lebanon)",
+      "name": "Levant (Israel and Lebanon)",
       "series": [
         {
           "d": "2023-02-16",
@@ -50512,7 +50512,7 @@
       "classification": "volatile"
     },
     "persian-gulf": {
-      "name": "Persian Gulf / Strait of Hormuz",
+      "name": "Persian Gulf and Strait of Hormuz",
       "series": [
         {
           "d": "2023-02-16",
@@ -67344,7 +67344,7 @@
       "classification": "quiet"
     },
     "ukraine-west": {
-      "name": "Western Ukraine / Border Airspace",
+      "name": "Western Ukraine and Border Airspace",
       "series": [
         {
           "d": "2023-02-16",

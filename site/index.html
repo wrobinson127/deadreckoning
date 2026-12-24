@@ -4,9 +4,9 @@
 <meta charset="utf-8" />
 <script>/* set theme before paint (no flash). Dark is the default; a stored choice wins. */
 (function(){try{var t=localStorage.getItem('dr_theme');if(t!=='light'&&t!=='dark')t='dark';document.documentElement.setAttribute('data-theme',t);}catch(e){document.documentElement.setAttribute('data-theme','dark');}})();</script>
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>DeadReckoning: a GPS interference archive</title>
-<meta name="description" content="A longitudinal archive of GPS/GNSS interference, indicated by degraded aircraft navigation integrity (ADS-B NIC). Scrub multi-day history, per-hex baselines, named watch regions." />
+<meta name="description" content="A daily archive of where aircraft report degraded GPS, built from open flight data. Pick a day, compare an area with its own normal, and read about the regions." />
 
 <!-- Open Graph / Twitter -->
 <meta property="og:type" content="website" />
@@ -30,109 +30,93 @@
 <link rel="preconnect" href="https://unpkg.com" crossorigin />
 <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
 <link rel="dns-prefetch" href="https://tiles.openfreemap.org" />
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
 <meta name="build" content="dev" />
 <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-<div id="app" class="map-page">
+<div id="app" class="map-page booting">
   <header class="topbar">
-    <span class="brand">DEAD<span class="dot">·</span>RECKONING</span>
+    <span class="brand">DeadReckoning</span>
     <h1 class="tagline">Where aircraft report degraded GPS, day by day.</h1>
-    <!-- the check: opened by its name or by the ? button. The validation
-         sentences are quoted from validation.html (a test keeps them in step). -->
-    <div class="check">
-      <button class="check-btn" id="checkBtn" aria-expanded="false" aria-controls="checkCard">How it was checked</button>
-      <section class="check-card" id="checkCard" hidden tabindex="-1" aria-label="How it was checked">
-        <button class="close" id="checkClose" aria-label="close">×</button>
-        <p class="check-note">Aircraft broadcast how much they trust their own GPS. Where many aircraft at once
-        report degraded satellite navigation, something may be interfering with it. This map remembers that,
-        day by day.</p>
-        <div class="check-num">94%</div>
-        <p class="check-claim" data-quote="validation-h2">The archive finds a median 94% of EASA's top 20 that it can score</p>
-        <p class="check-note" data-quote="validation-pass">The pass mark was 70%, written down and committed before the comparison ran.</p>
-        <a href="validation.html">Validation</a>
+    <!-- The validation sentences are quoted from validation.html (a test keeps them in step). -->
+    <div class="pop check">
+      <button class="text-btn" id="checkBtn" aria-expanded="false" aria-controls="checkCard">How it was checked</button>
+      <section class="panel" id="checkCard" hidden tabindex="-1" aria-label="How it was checked">
+        <button class="close" id="checkClose" aria-label="Close">×</button>
+        <p>Aircraft broadcast how much they trust their own GPS. Where a large share of them
+        report degraded GPS on the same day, something may be interfering with it.</p>
+        <p class="strong" data-quote="validation-h2">The archive finds a median 94% of EASA's top 20 that it can score</p>
+        <p data-quote="validation-pass">The pass mark was 70%, written down and committed before the comparison ran.</p>
+        <a href="validation.html">Read the validation</a>
       </section>
     </div>
     <span class="spacer"></span>
     <a class="byline" href="https://walker-robinson.com" target="_blank" rel="noopener">Built by Walker Robinson</a>
-    <nav>
-      <div class="nav-links" id="navLinks">
-        <a href="index.html">Map</a>
-        <a href="methodology.html">Methodology</a>
-        <a href="validation.html">Validation</a>
-        <a href="about.html">About</a>
-        <button class="nav-help" data-theme-toggle aria-label="toggle light or dark theme">☾</button>
-        <button class="nav-help" id="helpBtn" title="What is this?" aria-label="help">?</button>
-      </div>
-      <button class="nav-toggle" id="navToggle" aria-label="menu" aria-expanded="false">☰</button>
+    <button class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="navLinks">Menu</button>
+    <nav id="navLinks">
+      <a href="index.html" aria-current="page">Map</a>
+      <a href="methodology.html">Methodology</a>
+      <a href="validation.html">Validation</a>
+      <a href="about.html">About</a>
+      <button class="theme-btn" data-theme-toggle aria-label="Switch theme">☾</button>
     </nav>
   </header>
 
-  <!-- jump-to-date calendar (click the date) -->
-  <div class="date-picker" id="datePicker" hidden role="dialog" aria-label="jump to a date">
+  <div class="panel date-picker" id="datePicker" hidden role="dialog" aria-label="Choose a date">
     <div class="dp-head">
-      <button class="dp-nav" id="dpPrev" aria-label="previous month">‹</button>
-      <span class="dp-title" id="dpTitle"></span>
-      <button class="dp-nav" id="dpNext" aria-label="next month">›</button>
+      <button class="dp-nav" id="dpPrev" aria-label="Previous month">‹</button>
+      <span class="dp-title" id="dpTitle" aria-live="polite"></span>
+      <button class="dp-nav" id="dpNext" aria-label="Next month">›</button>
     </div>
     <div class="dp-grid" id="dpGrid"></div>
-    <div class="dp-foot" id="dpFoot"></div>
   </div>
 
   <div id="map">
-    <!-- overlays -->
     <div class="map-overlay controls">
-      <div class="panel collapsible" id="controlsPanel">
-        <button class="collapse-btn" data-collapse data-label="Layer" aria-label="Layer" aria-expanded="true"></button>
-        <div class="seg" id="modeToggle" role="group" aria-label="color mode">
-          <button data-mode="raw" aria-pressed="true">Degraded %</button>
-          <button data-mode="anomaly" aria-pressed="false">Anomaly</button>
-          <button data-mode="coverage" aria-pressed="false">Coverage</button>
+      <div class="seg" id="modeToggle" role="group" aria-label="What the map shows">
+        <button data-mode="raw" aria-pressed="true">Degraded GPS</button>
+        <button data-mode="anomaly" aria-pressed="false">Compared with normal</button>
+        <button data-mode="coverage" aria-pressed="false">Aircraft seen</button>
+      </div>
+      <div class="pop">
+        <button class="map-btn" id="settingsBtn" aria-expanded="false" aria-controls="settingsPanel">Map settings</button>
+        <div class="panel" id="settingsPanel" hidden>
+          <!-- the first two only dim: what separates "no data" from "nothing happened" is never hidden -->
+          <label class="tick-row"><input type="checkbox" id="quietToggle" checked /> Little or no degraded GPS</label>
+          <label class="tick-row"><input type="checkbox" id="hatchToggle" checked /> Too few aircraft</label>
+          <label class="tick-row"><input type="checkbox" id="airspaceToggle" checked /> Airspace outlines</label>
+          <label class="tick-row"><input type="checkbox" id="citiesToggle" checked /> Cities</label>
+          <label class="tick-row"><input type="checkbox" id="regionalToggle" /> Regional borders</label>
         </div>
-        <label class="check"><input type="checkbox" id="quietToggle" checked />
-          Quiet coverage</label>
-        <label class="check"><input type="checkbox" id="hatchToggle" />
-          Low-sample cells</label>
-        <label class="check"><input type="checkbox" id="airspaceToggle" checked />
-          Airspace context</label>
-        <label class="check basemap-check"><input type="checkbox" id="citiesToggle" checked />
-          Cities</label>
-        <label class="check"><input type="checkbox" id="regionalToggle" />
-          Regional borders</label>
       </div>
     </div>
 
-    <div class="map-overlay right-stack">
-      <div class="region-box collapsible" id="regionBox">
-        <button class="collapse-btn" data-collapse data-label="Watch regions" aria-label="Watch regions" aria-expanded="true"></button>
-        <div class="region-list" id="regionChips"></div>
-      </div>
+    <div class="map-overlay right-stack pop">
+      <button class="map-btn" id="regionsBtn" aria-expanded="false" aria-controls="regionsPanel">Regions</button>
+      <div class="panel region-list" id="regionsPanel" hidden></div>
     </div>
 
-    <div class="map-overlay readout panel empty collapsible" id="readout">
-      <button class="collapse-btn readout-collapse" data-collapse data-label="readout" aria-label="collapse readout"></button>
-      <button class="ro-close" id="roClose" aria-label="unpin" hidden>×</button>
-      <div class="big" id="roVal">–</div>
-      <div class="row"><span id="roAircraft">tap a cell</span>
-        <span class="conf" id="roConf"></span></div>
+    <p class="map-overlay hint" id="hint" hidden>Select an area to see its details</p>
+
+    <!-- one area's reading: shown under the pointer, kept when the area is selected -->
+    <section class="map-overlay panel readout" id="readout" aria-label="Area details" hidden>
+      <button class="close" id="roClose" aria-label="Close" hidden>×</button>
+      <p class="ro-main" id="roMain"></p>
+      <p class="ro-sub" id="roSub"></p>
+      <button class="ro-more" id="roMore" aria-expanded="false" aria-controls="roFlights" hidden></button>
       <div class="ro-flights" id="roFlights" hidden></div>
-    </div>
+    </section>
+    <span class="sr-only" id="roSaid" aria-live="polite"></span>
 
-    <div class="event-card" id="eventCard"></div>
+    <div class="panel event-card" id="eventCard"></div>
+    <div class="panel zone-card" id="zoneCard"></div>
 
-    <!-- airspace-context zone card (click a zone outline) -->
-    <div class="zone-card" id="zoneCard"></div>
-
-    <!-- region drawer -->
-    <aside class="drawer" id="drawer" aria-hidden="true">
+    <aside class="drawer" id="drawer" aria-hidden="true" aria-labelledby="drName" tabindex="-1">
       <header>
-        <div>
-          <div class="rid" id="drRid">region</div>
-          <h2 id="drName">Region</h2>
-        </div>
-        <button class="close" id="drClose" aria-label="close">×</button>
+        <h2 id="drName">Region</h2>
+        <button class="close" id="drClose" aria-label="Close">×</button>
       </header>
       <div class="body" id="drBody"></div>
     </aside>
@@ -143,11 +127,9 @@
       <figcaption id="staticCap"></figcaption>
     </figure>
 
-    <div class="loader" id="loader" data-slow="The map is taking too long to load. Check your connection and refresh.">
-      <div class="core">
-        <div class="sweep"></div>
-        <div class="msg">acquiring signal…</div>
-      </div>
+    <div class="loader" id="loader" role="status" data-slow="The map is taking too long to load. Check your connection and refresh.">
+      <div class="sweep"></div>
+      <div class="msg">Loading</div>
     </div>
     <!-- Here, not in app.js, so it still runs when a script below never arrives.
          If the load does finish later, the map opens as usual. -->
@@ -159,39 +141,52 @@
         l.querySelector(".msg").textContent = l.dataset.slow;
       }, 45000);
     </script>
-    <div class="toast" id="toast"></div>
+    <div class="toast" id="toast" role="status"></div>
   </div>
 
-  <div class="scrubber collapsible" id="scrubber">
-    <!-- the key: every state the map can show, always on screen -->
+  <div class="scrubber" id="scrubber">
+    <!-- the key: every state the map can show stays on screen, so no reading is never mistaken for a calm one -->
     <div class="key" id="legend">
       <div class="key-ramp">
-        <button type="button" class="key-title means" id="legendTitle">Aircraft with degraded GPS</button>
-        <span class="key-end" id="legLo">0%</span>
+        <span class="key-title" id="legendTitle">Aircraft with degraded GPS</span>
+        <span id="legLo">0%</span>
         <span class="ramp raw" id="legendRamp"></span>
-        <span class="key-end" id="legHi">100%</span>
+        <span id="legHi">100%</span>
       </div>
-      <button type="button" class="swatch-row means" id="steadyRow" hidden data-means="GPS is bad here, but no worse than it has been lately. Or there isn't enough recent history to compare."><span class="swatch steady"></span>
-        <span>degraded, not flagged<span class="key-more"> as unusual</span></span></button>
-      <button type="button" class="swatch-row means" data-means="Watched and quiet: enough aircraft seen, and fewer than 1 in 10 reported degraded GPS."><span class="swatch quiet"></span>
-        <span>watched &amp; quiet</span></button>
-      <button type="button" class="swatch-row means" data-means="Too few aircraft: fewer than 5 were seen, so nothing is measured. This is not a quiet reading."><span class="swatch insufficient"></span>
-        <span>too few aircraft<span class="key-more">: not measured</span></span></button>
-      <button type="button" class="swatch-row means" data-means="No aircraft seen: there is no reading here at all."><span class="swatch nocell"></span>
-        <span>no aircraft seen</span></button>
-      <button type="button" class="swatch-row key-more means" data-means="Dashed outline: airspace that is closed, widely avoided, or a known GPS testing range. Few aircraft are seen in the closed and avoided areas."><span class="swatch outlined"></span>
-        <span>airspace closed, avoided or a GPS testing range</span></button>
-      <p class="legend-cap" id="legendCap" aria-live="polite"></p>
+      <div class="swatch-row"><span class="swatch insufficient"></span> too few aircraft: not measured</div>
+      <div class="swatch-row"><span class="swatch nocell"></span> no aircraft seen</div>
+      <div class="swatch-row" id="quietNote"><span class="swatch quiet"></span> little or no degraded GPS</div>
+      <div class="swatch-row"><span class="swatch outlined"></span> airspace closed, avoided or GPS test range</div>
+      <div class="pop key-pop">
+        <button class="text-btn" id="keyBtn" aria-expanded="false" aria-controls="keyPanel">Map key</button>
+        <section class="panel" id="keyPanel" hidden tabindex="-1" aria-label="Map key">
+          <button class="close" id="keyClose" aria-label="Close">×</button>
+          <dl class="key-list">
+            <div><dt><span class="ramp raw" id="keyRamp"></span><span id="keyTitle"></span></dt>
+              <dd id="keyMeans"></dd></div>
+            <div id="steadyRow" hidden><dt><span class="swatch steady"></span>Degraded, not flagged as unusual</dt>
+              <dd>GPS is bad here, but no worse than it has been lately. Or there isn't enough recent history to compare.</dd></div>
+            <div id="quietRow"><dt><span class="swatch quiet"></span>Little or no degraded GPS</dt>
+              <dd>At least 5 aircraft were seen, and fewer than 1 in 10 reported degraded GPS.</dd></div>
+            <div><dt><span class="swatch insufficient"></span>Too few aircraft</dt>
+              <dd>Fewer than 5 aircraft were seen, so nothing is measured. This does not mean that GPS was working.</dd></div>
+            <div><dt><span class="swatch nocell"></span>No aircraft seen</dt>
+              <dd>No aircraft reported its GPS integrity here, so there is no reading.</dd></div>
+            <div><dt><span class="swatch outlined"></span>Airspace outline</dt>
+              <dd>Airspace that is closed, widely avoided, or a known GPS testing range. Few aircraft are seen in the closed and avoided areas.</dd></div>
+            <div><dt><span class="swatch event"></span>Reported event</dt>
+              <dd>An event from public reporting, marked on its date.</dd></div>
+          </dl>
+        </section>
+      </div>
       <p class="day-note" id="dayNote" hidden></p>
     </div>
     <div class="tl">
-      <button class="collapse-btn" data-collapse data-label="timeline" aria-label="timeline" aria-expanded="true"></button>
       <div class="tl-day">
-        <button class="play" id="playBtn" aria-label="play">▶</button>
+        <button class="play" id="playBtn" aria-label="Play the days">▶</button>
         <div>
-          <button class="tl-date" id="mapDate" aria-haspopup="dialog" title="jump to a date">––––-––-––</button>
-          <div class="trend-head"><span class="trend-now" id="trendNow">–</span>
-            <button type="button" class="trend-label means" id="trendLabel" data-means="Degraded hotspot cell: a map cell where at least 5 aircraft were seen and at least half of them reported degraded GPS that day.">degraded hotspot cells this day</button></div>
+          <button class="tl-date" id="mapDate" aria-haspopup="dialog">–</button>
+          <p class="trend-head"><span class="trend-now" id="trendNow"></span> <span id="trendLabel"></span></p>
           <span class="sr-only" id="daySaid" aria-live="polite"></span>
         </div>
       </div>
@@ -199,17 +194,11 @@
            pins and the range input share the same x for the same day. -->
       <div class="track-wrap" id="trackWrap">
         <svg class="trend-svg" id="trendSvg" role="img"
-          aria-label="daily count of strongly-degraded cells across the archive"></svg>
-        <span class="trend-peak" id="trendPeak"></span>
-        <input type="range" class="slider" id="slider" min="0" max="0" value="0" step="1" aria-label="day" />
+          aria-label="Each day's count of areas where at least half of the aircraft reported degraded GPS"></svg>
+        <input type="range" class="slider" id="slider" min="0" max="0" value="0" step="1" aria-label="Day" />
         <div class="ticks" id="ticks"></div>
       </div>
-      <div class="tl-meta">
-        <button type="button" class="scrub-meta means" id="scrubMeta"
-          data-means="Each cell is a hexagon of about 1,770 km² that had at least one aircraft this UTC day. High-confidence means 10 or more aircraft."></button>
-        <span class="checks" id="checks" hidden></span>
-        <span class="trend-coverage" id="trendCoverage"></span>
-      </div>
+      <button class="text-btn tl-toggle" id="tlToggle" aria-expanded="true" aria-controls="trackWrap">Hide timeline</button>
     </div>
   </div>
 </div>

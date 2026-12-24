@@ -11,19 +11,18 @@
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-<div id="app" style="position:static;display:block;min-height:100%;">
+<div id="app">
   <header class="topbar">
-    <a class="brand" href="index.html" style="text-decoration:none">DEAD<span class="dot">·</span>RECKONING</a>
+    <a class="brand" href="index.html">DeadReckoning</a>
     <span class="spacer"></span>
-    <nav><a href="index.html">Map</a><a href="methodology.html">Methodology</a><a href="validation.html">Validation</a><a href="about.html">About</a><button class="nav-help" data-theme-toggle aria-label="toggle light or dark theme">☾</button></nav>
+    <nav class="doc-nav"><a href="index.html">Map</a><a href="methodology.html">Methodology</a><a href="validation.html">Validation</a><a href="about.html" aria-current="page">About</a><button class="theme-btn" data-theme-toggle aria-label="Switch theme">☾</button></nav>
   </header>
 
   <main class="doc">
-    <a class="backlink" href="index.html">← back to the map</a>
     <h1>About</h1>
     <p class="lede"><em>Dead reckoning</em> is how you navigate when the
     satellites go quiet: from your last known position, your heading, and your
@@ -36,16 +35,16 @@
     14 February 2022. DeadReckoning keeps its own daily archive, built around
     three questions: <em>when did this region light up? how does today compare
     to its own normal? what was happening in the world that week?</em></p>
-    <p>To answer them, it combines a score for each day against each cell's own
-    earlier days, named watch regions with analyst context, and a timeline of sourced events, all
+    <p>To answer them, it combines a score for each day against each area's own
+    earlier days, named regions with analyst context, and a timeline of sourced events, all
     built from open data, with uncertainty shown as a first-class feature rather
     than hidden behind confident color.</p>
 
-    <h2>How it works, briefly</h2>
+    <h2>How it works</h2>
     <p>Aircraft broadcast a navigation-integrity value (NIC) with every position.
     Where many aircraft simultaneously report degraded integrity, GNSS is likely
-    being interfered with. We aggregate that signal per hexagonal cell per UTC
-    day, compare each cell to its own history, and render the result. The full
+    being interfered with. We add up that signal for each area and each UTC
+    day, compare each area with its own history, and render the result. The full
     method, and its limits, is on the
     <a href="methodology.html">methodology page</a>.</p>
 
@@ -55,45 +54,23 @@
     attributes, with sources, and are labeled as analyst interpretation, not measurement.</p>
 
     <h2>Responsible use</h2>
-    <p>DeadReckoning is built entirely from public flight data. Its cells are
+    <p>DeadReckoning is built entirely from public flight data. Its areas are
     roughly thirty miles across, far too coarse for any tactical or targeting
     purpose. It shows the effect of interference on civil navigation. It does not
     locate emitters or re-derive any non-public information.</p>
 
-    <h2>Stack</h2>
-    <p>A static site: no servers, no databases, no paid APIs. A Python pipeline
-    (H3, streaming JSON) turns daily
-    <a href="https://www.adsb.lol" target="_blank" rel="noopener">adsb.lol</a>
-    dumps into small flat aggregates; the frontend is vanilla JavaScript with
-    <a href="https://maplibre.org" target="_blank" rel="noopener">MapLibre GL JS</a>,
-    <a href="https://github.com/uber/h3-js" target="_blank" rel="noopener">h3-js</a>,
-    and <a href="https://d3js.org" target="_blank" rel="noopener">D3</a>, on an
-    <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>
-    basemap. GitHub Actions rebuilds it nightly.</p>
-
-    <h2>Roadmap</h2>
-    <p>DeadReckoning is a living research program, not a finished dataset. Planned
-    work: spoofing detection as a distinct
-    layer, telling false positions from lost ones; a lead-lag study of whether
-    interference spikes lead or follow documented events; a watchlist with a public
-    calibration scorecard that grades its alerts against outcomes; and
-    machine-readable per-region data feeds for other researchers.</p>
-
     <h2>Author</h2>
     <p>Built by <strong>Walker Robinson</strong>, using AI-assisted development
     under a verification and review process he designed.
-    <a href="https://walker-robinson.com" target="_blank" rel="noopener">walker-robinson.com</a>
-    · <a href="https://github.com/wrobinson127" target="_blank" rel="noopener">GitHub</a></p>
+    <a href="https://walker-robinson.com" target="_blank" rel="noopener">His site</a>
+    and his <a href="https://github.com/wrobinson127" target="_blank" rel="noopener">GitHub</a> have more of his work.</p>
 
-    <h2>Data &amp; licensing</h2>
+    <h2>Data and licenses</h2>
     <p>Source flight data © adsb.lol feeders and partners, ODbL 1.0. Published
     aggregates: ODbL 1.0. Code: MIT. Basemap © OpenStreetMap contributors.</p>
-
-    <a class="backlink" href="index.html">← back to the map</a>
   </main>
 
   <footer class="site-footer">
-    <span class="mono">DEAD·RECKONING</span>
     <span>Built by <a href="https://walker-robinson.com" target="_blank" rel="noopener">Walker Robinson</a></span>
     <span>Data © adsb.lol (ODbL 1.0)</span>
     <span>Code MIT</span>
