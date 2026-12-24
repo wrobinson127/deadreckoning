@@ -1,36 +1,26 @@
 # DeadReckoning
 
-[![The DeadReckoning map on 22 December 2026, centered on the Baltic. Areas are colored by the share of aircraft that reported degraded GPS, with a timeline of every day below.](docs/images/map.jpg)](https://deadreckoning.walker-robinson.com)
+DeadReckoning is a daily map of where aircraft report degraded GPS, and it finds a median 94% of the regions that Europe's aviation safety agency (EASA) ranks in its top 20, counting those with enough aircraft to score.
 
-**A daily map of where aircraft report degraded GPS, from 16 February 2023 to now.**
-Live at [deadreckoning.walker-robinson.com](https://deadreckoning.walker-robinson.com).
+Live: [deadreckoning.walker-robinson.com](https://deadreckoning.walker-robinson.com)
 
-Aircraft broadcast how much they trust their own GPS position, as a number called
-the Navigation Integrity Category (NIC). DeadReckoning collects those reports from
-open flight data and shows the share of each area's aircraft that reported a problem
-each day. Where that share is high, something may be interfering with GPS. The map
-does not show who or what caused it.
+[![Map of the share of aircraft that reported degraded GPS, 22 December 2026](docs/images/map.jpg)](https://deadreckoning.walker-robinson.com)
 
-## Checked against Europe's aviation safety agency
+The comparison used 20 EASA tables from May 2025 to November 2026. The pass mark was 70%, and it was [committed before the result](https://github.com/wrobinson127/deadreckoning/pull/50/commits). A list drawn at random would score about 29%.
 
-The European Union Aviation Safety Agency (EASA) publishes a ranked table of the
-airspace most affected by interference with satellite navigation. The archive was
-compared with 20 of those tables, from May 2025 to November 2026.
+Limits:
+- The order of the two lists agrees only weakly.
+- About half of this archive's list is not in EASA's table.
+- Both lists use the same kind of aircraft report, so neither is ground truth.
+- The map does not show who or what caused a problem.
 
-- **Result:** the archive found a median 94% of the regions in EASA's top 20 that had
-  enough aircraft to score. In single tables it found 82% to 100%.
-- **Pass mark:** 70%, written down and
-  [committed before the comparison ran](https://github.com/wrobinson127/deadreckoning/pull/50/commits).
-  A list drawn at random would score about 29%.
-- **Limits:** the order of the two lists agrees only weakly, and about half of the
-  archive's list is not in EASA's table. Regions with too few aircraft were not scored.
-  Both lists come from the same kind of aircraft report, so neither is ground truth.
-
-The full result is on the
-[Validation page](https://deadreckoning.walker-robinson.com/validation.html) and in
-[`docs/EASA_STAGE3.md`](docs/EASA_STAGE3.md).
+The full result is on the [Validation page](https://deadreckoning.walker-robinson.com/validation.html) and in [`docs/EASA_STAGE3.md`](docs/EASA_STAGE3.md).
 
 ## What it shows
+Aircraft broadcast how much they trust their own GPS position, as a number called
+the Navigation Integrity Category (NIC). DeadReckoning collects those reports from
+open flight data.
+
 - **A world map.** Each area is a hexagon of about 1,770 km². It can be colored by the
   share of its aircraft that reported degraded GPS, by how far that is from the area's own
   normal, or by how many aircraft were seen.
@@ -93,8 +83,6 @@ See `CLAUDE.md` for the full command reference and conventions.
   (`DATA_LICENSE.md`): a derivative database of adsb.lol.
 - **Basemap:** [OpenFreeMap](https://openfreemap.org) / © OpenStreetMap
   contributors, ODbL.
-- **$0 to run:** static site + GitHub Actions + flat files. No paid APIs, no
-  servers, no databases. v1 makes zero LLM calls.
 
 ## Author
 Built by **Walker Robinson**, using AI-assisted development under a verification and
