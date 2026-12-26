@@ -124,7 +124,10 @@ def hang_once(asked, answer):
 
 def settled(pg):
     """The day asked for has finished loading, however slow the machine is."""
-    pg.wait_for_function("() => !document.querySelector('.trend-head').innerText.trim().startsWith('Loading')", timeout=60000)
+    # not only "no longer says Loading": for the first 400 ms of a load the line does not say it yet
+    pg.wait_for_function("""() => { const line = document.querySelector('.trend-head').innerText.trim();
+      return line.startsWith("No data loaded") || (!line.startsWith("Loading")
+        && document.getElementById("scrubber").dataset.drawn === document.getElementById("mapDate").dataset.day); }""", timeout=60000)
 
 
 def opened(pg, url):
@@ -224,7 +227,10 @@ def main():
                 asked = []
                 pg.route(f"**/scores/{d}*", hang_once(asked, answer))
                 view("anomaly")
-                pg.wait_for_timeout(1000)
+                try:
+                    pg.wait_for_function("() => document.getElementById('dayNote').textContent", timeout=8000)
+                except Exception:
+                    pass   # the check below reports it
                 first = note()
                 go(pg, "2024-11-20")
                 go(pg, d)
@@ -300,7 +306,10 @@ def main():
             check(f"a day that is not in the archive says so {at}", again.get_attribute("#mapDate", "data-day") == newest and "no data for 5 May 2026" in again.inner_text("#toast"), again.inner_text("#toast"))
             again.close()
             pg.click("#roClose")
-            pg.wait_for_timeout(500)
+            try:
+                pg.wait_for_function("() => !location.search", timeout=8000)
+            except Exception:
+                pass   # the check below reports it
             check(f"the plain view has the plain address {at}", pg.url == url, pg.url)
 
             # a day that fails

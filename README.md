@@ -1,48 +1,59 @@
-# DEAD RECKONING: a GPS interference archive
+# DeadReckoning
 
-> *Dead reckoning* is how you navigate when GPS is denied: from last known
-> position, heading, and speed. The name is the thesis.
+[![The DeadReckoning map on 22 December 2026, centered on the Baltic. Areas are colored by the share of aircraft that reported degraded GPS, with a timeline of every day below.](docs/images/map.jpg)](https://deadreckoning.walker-robinson.com)
 
-**Live:** [deadreckoning.walker-robinson.com](https://deadreckoning.walker-robinson.com)
+**A daily map of where aircraft report degraded GPS, from 16 February 2023 to now.**
+Live at [deadreckoning.walker-robinson.com](https://deadreckoning.walker-robinson.com).
 
-A longitudinal instrument for **GPS/GNSS interference**, built entirely from open
-ADS-B data. Aircraft broadcast a Navigation Integrity Category (**NIC**) alongside
-each position. When many aircraft in one area simultaneously report degraded
-integrity, that indicates GNSS interference in that airspace.
+Aircraft broadcast how much they trust their own GPS position, as a number called
+the Navigation Integrity Category (NIC). DeadReckoning collects those reports from
+open flight data and shows the share of each area's aircraft that reported a problem
+each day. Where that share is high, something may be interfering with GPS. The map
+does not show who or what caused it.
 
-Several tools already map GPS interference (GPSJam, Flightradar24's jamming
-map, SkAI's spoofing tracker), and GPSJam's daily maps go back to 14 February
-2022. This project is a scrubbable daily archive from 16 February 2023,
-with each day scored against every cell's own normal,
-named watch regions with analyst context, and curated event annotations.
-(`data/manifest.json` lists every day it holds.)
+## Checked against Europe's aviation safety agency
 
-**This is an instrument, not an accusation.** It shows *where navigation
-integrity degrades*, with honest uncertainty. It does not assert "jamming by X":
-attribution of cause lives only in region context profiles, with sources.
+The European Union Aviation Safety Agency (EASA) publishes a ranked table of the
+airspace most affected by interference with satellite navigation. The archive was
+compared with 20 of those tables, from May 2025 to November 2026.
 
----
+- **Result:** the archive found a median 94% of the regions in EASA's top 20 that had
+  enough aircraft to score. In single tables it found 82% to 100%.
+- **Pass mark:** 70%, written down and
+  [committed before the comparison ran](https://github.com/wrobinson127/deadreckoning/pull/50/commits).
+  A list drawn at random would score about 29%.
+- **Limits:** the order of the two lists agrees only weakly, and about half of the
+  archive's list is not in EASA's table. Regions with too few aircraft were not scored.
+  Both lists come from the same kind of aircraft report, so neither is ground truth.
+
+The full result is on the
+[Validation page](https://deadreckoning.walker-robinson.com/validation.html) and in
+[`docs/EASA_STAGE3.md`](docs/EASA_STAGE3.md).
 
 ## What it shows
-- A world map of H3 hexes colored by **degraded-aircraft share**, with a toggle to
-  anomaly score (deviation from each hex's own normal: its days with enough aircraft before
-  that date, 7 to 28 of them, none more than 60 days before).
-- A **date scrubber** with play, spanning the available archive.
-- **Honest uncertainty as a feature**: every hex carries sample counts and a
-  confidence tier. Low-sample hexes render visibly distinct: you can always
-  tell "no interference" from "no coverage."
-- **Named regions** (Baltic, Black Sea, Eastern Mediterranean, Persian Gulf, …)
-  with analyst context profiles and 90-day trends.
-- A **timeline** of sourced events (strikes, exercises, incidents) as pins.
+- **A world map.** Each area is a hexagon of about 1,770 km². It can be colored by the
+  share of its aircraft that reported degraded GPS, by how far that is from the area's own
+  normal, or by how many aircraft were seen.
+- **A timeline of days.** `data/manifest.json` lists every day the archive holds. Six days
+  are missing because their source data are missing or unusable.
+- **What it can't see.** Areas with fewer than 5 aircraft are hatched and get no value.
+  They do not look like areas where GPS was working.
+- **Regions and events.** Ten regions have a history and a short background, and events
+  from public reporting are marked on their dates. The background is analyst interpretation with
+  sources, and it is labeled that way.
+
+[GPSJam](https://gpsjam.org) has daily maps back to 14 February 2022, and Flightradar24
+and SkAI also map GPS interference. This project adds a comparison of each day with each
+area's own normal.
 
 ## Method, in one paragraph
-For each UTC day we stream that day's adsb.lol dump, keep airborne positions
-carrying a NIC value, and aggregate per H3 hex: an aircraft is "degraded" in a
-hex if the majority of its NIC reports there are `nic ≤ 6` (containment radius
-> ~1 km). A hex's `bad_ratio` is degraded aircraft ÷ unique aircraft. Hexes below
-a minimum-aircraft floor are shown as *insufficient data*, never as a value.
-Interference is inferred from **multiple proximate aircraft**, not single
-reports. Full detail, thresholds, and their sensitivity: **`docs/METHODOLOGY.md`**.
+For each UTC day, the pipeline streams that day's adsb.lol dump, keeps airborne positions that
+carry a NIC value, and groups them by H3 hexagon. An aircraft is degraded in a hexagon if
+the majority of its reports there have a NIC of 6 or lower, which means that it can vouch for its
+position only to within roughly 1 km. The hexagon's value is its degraded aircraft divided by
+its unique aircraft. Its normal comes from its own earlier days with enough aircraft: 7 to 28 of
+them, none more than 60 days before. The full method, its thresholds and its limits are on the
+[Methodology page](https://deadreckoning.walker-robinson.com/methodology.html).
 
 ## Architecture
 ```
@@ -75,7 +86,7 @@ python -m http.server -d site 8000                 # serve the site locally
 ```
 See `CLAUDE.md` for the full command reference and conventions.
 
-## Data, licensing & attribution
+## Data and licenses
 - **Source:** [adsb.lol](https://www.adsb.lol) daily dumps
   ([globe_history_2026](https://github.com/adsblol/globe_history_2026)), **ODbL 1.0**.
 - **Code:** MIT (`LICENSE`). **Published data** under `data/`: **ODbL 1.0**
@@ -86,7 +97,6 @@ See `CLAUDE.md` for the full command reference and conventions.
   servers, no databases. v1 makes zero LLM calls.
 
 ## Author
-Built by **Walker Robinson**. [walker-robinson.com](https://walker-robinson.com) · [github.com/wrobinson127](https://github.com/wrobinson127)
-
-*Region context profiles and event annotations are analyst interpretation:
-sourced, and labeled as such, not measurement.*
+Built by **Walker Robinson**, using AI-assisted development under a verification and
+review process he designed. More of his work is on [his site](https://walker-robinson.com)
+and his [GitHub](https://github.com/wrobinson127).
