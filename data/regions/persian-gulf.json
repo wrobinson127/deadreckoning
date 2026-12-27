@@ -9822,6 +9822,13 @@
       "mean_bad_ratio": 0.0966,
       "max_bad_ratio": 0.8,
       "total_aircraft": 26757
+    },
+    {
+      "date": "2026-12-26",
+      "n_hexes": 115,
+      "mean_bad_ratio": 0.077,
+      "max_bad_ratio": 0.5714,
+      "total_aircraft": 22157
     }
   ]
 }
