@@ -715,6 +715,7 @@
     }
     state.prevActive = nextActive;
     state.dayData = entry.byHex;
+    el("scrubber").dataset.drawn = day;   // scripts/check_map.py waits for it
     refreshReadout();
   }
 

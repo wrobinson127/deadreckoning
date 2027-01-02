@@ -37,8 +37,8 @@ Ran `pipeline.download.resolve_release(day)` for one sample day per year:
 ## Remaining step (ready to run, NOT run tonight — gate stands)
 For one real day per resolvable year (2024, 2025), off OneDrive scratch, no commit:
 ```bash
-DR_SCRATCH=/c/Users/wrobi/.dr_scratch python -m pipeline.run_daily 2024-07-13
-DR_SCRATCH=/c/Users/wrobi/.dr_scratch python -m pipeline.run_daily 2025-07-13
+DR_SCRATCH="$HOME/.dr_scratch" python -m pipeline.run_daily 2024-07-13
+DR_SCRATCH="$HOME/.dr_scratch" python -m pipeline.run_daily 2025-07-13
 # then, do NOT commit; inspect the produced data/daily/<day>.json.gz:
 #  - trace format parsed (record count in the tens of thousands of hexes)
 #  - NIC-field density comparable to the 2026 reference (~29.7k cells)

@@ -26,8 +26,7 @@
     <h1>About</h1>
     <p class="lede"><em>Dead reckoning</em> is how you navigate when the
     satellites go quiet: from your last known position, your heading, and your
-    speed. The name is the thesis: this is a record of where, and when, aircraft
-    were forced back onto their own instruments.</p>
+    speed. This is a record of where, and when, aircraft reported degraded GPS.</p>
 
     <h2>Why it exists</h2>
     <p>Several tools already map GPS interference: GPSJam, Flightradar24's
@@ -42,8 +41,8 @@
 
     <h2>How it works</h2>
     <p>Aircraft broadcast a navigation-integrity value (NIC) with every position.
-    Where many aircraft simultaneously report degraded integrity, GNSS is likely
-    being interfered with. We add up that signal for each area and each UTC
+    Where a large share of an area's aircraft report degraded integrity on the same
+    day, something may be interfering with GPS. We add up that signal for each area and each UTC
     day, compare each area with its own history, and render the result. The full
     method, and its limits, is on the
     <a href="methodology.html">methodology page</a>.</p>
@@ -56,7 +55,7 @@
     <h2>Responsible use</h2>
     <p>DeadReckoning is built entirely from public flight data. Its areas are
     roughly thirty miles across, far too coarse for any tactical or targeting
-    purpose. It shows the effect of interference on civil navigation. It does not
+    purpose. It shows where aircraft reported degraded GPS. It does not
     locate emitters or re-derive any non-public information.</p>
 
     <h2>Author</h2>

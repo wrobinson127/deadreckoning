@@ -1,12 +1,16 @@
 # EASA Stage 3: agreement bar (REGISTERED)
 
 **Status: REGISTERED 2026-11-18.** Walker approved the bar and chose scope
-B (global) as primary, via the hub, on 2026-11-18 ("yes go all of this" to
+B (global) as primary, on 2026-11-18 ("yes go all of this" to
 the three #10 defaults). The registering commit is the one that adds this
 line (`git log --diff-filter=M -S "REGISTERED 2026-11-18" -- docs/EASA_STAGE3_REGISTRATION.md`).
 No agreement, rank or overlap figure was computed on any data before that
 commit. If anything below changes after results are seen, the change gets its
 own commit, and both versions' results are reported.
+
+> **Note added 2026-12-24, not part of the registered text.** Two references to
+> private working files were reworded in the status paragraph and in "Source of
+> the bar". No rule, number or threshold changed.
 
 > **Note added 2026-12-19, not part of the registered text.** The command above
 > returns nothing on `main`, because PR #50 was squashed into one commit when it
@@ -20,7 +24,7 @@ own commit, and both versions' results are reported.
 > git log --date=iso --format="%h %ad %s" FETCH_HEAD -- docs/EASA_STAGE3_REGISTRATION.md docs/EASA_STAGE3.md
 > ```
 
-Source of the bar: the hub research file, section 5 (Part b): "recall of at
+Source of the bar: a research note that is not published, section 5 (Part b): "recall of at
 least 0.7 on EASA's top 20 in FIRs where DeadReckoning has high-confidence
 coverage". This draft fixes every term that sentence leaves open.
 

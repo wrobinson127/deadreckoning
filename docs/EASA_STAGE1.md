@@ -1,7 +1,7 @@
 # EASA warnings against the archive: Stage 1, official lists
 
 Slate project #10, Stage 1 ("Official lists") from the research file's stage
-table. Walker's go came through the hub on 2026-11-17. $0, no model calls.
+table. Walker approved this stage on 2026-11-17. $0, no model calls.
 Stage 0 is in `docs/EASA_STAGE0.md`.
 
 **Stage 1 check (research file):** each list re-read against its source by a
